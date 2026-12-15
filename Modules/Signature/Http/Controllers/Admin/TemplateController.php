@@ -42,6 +42,9 @@ class TemplateController extends Controller
      */
     public function index(Request $request): Response
     {
+        // Of the viewer's own companies: how many others use a shared one is not said.
+        $counts = Template::signedCounts(Account::query());
+
         return Inertia::render('Signature/Template/Index', [
             'table' => AdminTable::for(Template::query()->with(['company.translations', 'currentVersion']))
                 ->search(['name'], null)
@@ -58,8 +61,7 @@ class TemplateController extends Controller
                 ->sorts('name', 'status', 'created_at', 'updated_at', 'id')
                 ->rows(fn (Template $template) => [
                     ...$this->row($template),
-                    // Of the viewer's own companies: how many others use a shared one is not said.
-                    'accounts_count' => $template->isLive() ? $template->signedAccounts(Account::query())->count() : 0,
+                    'accounts_count' => $template->isLive() ? (int) $counts->get($template->id, 0) : 0,
                     'created_at' => $template->created_at?->format('Y-m-d H:i'),
                     'updated_at' => $template->updated_at?->format('Y-m-d H:i'),
                     'deleted_at' => $template->deleted_at?->format('Y-m-d H:i'),

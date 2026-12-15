@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LogicException;
@@ -358,14 +359,60 @@ class Template extends Model
      */
     public function signedAccounts(Builder $accounts): Builder
     {
-        $table = $accounts->getModel()->getTable();
-        $live = static::withoutCompanyScope()
+        $live = self::liveIds()->push($this->id);
+
+        return self::signed($accounts)->whereRaw(self::signedWith($live).' = ?', [$this->id]);
+    }
+
+    /**
+     * How many of these mail accounts each published template signs, all in one query.
+     *
+     * @param  Builder  $accounts  a query of mail accounts: the viewer's own, or every company's
+     * @return Collection<int, int> template id => accounts; a template that signs none is not there
+     */
+    public static function signedCounts(Builder $accounts): Collection
+    {
+        $live = self::liveIds();
+
+        return $live->isEmpty() ? collect() : self::signed($accounts)
+            ->toBase()
+            ->selectRaw(self::signedWith($live).' as template_id, COUNT(*) as accounts')
+            ->groupBy('template_id')
+            ->havingNotNull('template_id')
+            ->pluck('accounts', 'template_id');
+    }
+
+    /**
+     * @return Collection<int, int>
+     */
+    private static function liveIds(): Collection
+    {
+        return static::withoutCompanyScope()
             ->where('status', TemplateStatus::PUBLISHED)
             ->whereNotNull('current_version_id')
-            ->pluck('id')
-            ->push($this->id)
-            ->implode(',');
-        $level = fn (string $alias) => "IF({$alias}.signature_template_id IN ({$live}), {$alias}.signature_template_id, NULL)";
+            ->pluck('id');
+    }
+
+    /**
+     * The template an account is signed with (SignatureSource::template()), as SQL over signed().
+     *
+     * @param  Collection<int, int>  $live
+     */
+    private static function signedWith(Collection $live): string
+    {
+        $ids = $live->implode(',');
+        $levels = array_map(fn (string $alias) => "IF({$alias}.signature_template_id IN ({$ids}), {$alias}.signature_template_id, NULL)", ['e', 'd', 'm', 'c']);
+
+        return 'COALESCE('.implode(', ', $levels).')';
+    }
+
+    /**
+     * The accounts that may have a signature (SignatureSource::isAllowed()), joined with where a
+     * template may be given: e(mployee), d(epartment), m(ail domain), c(ompany).
+     */
+    private static function signed(Builder $accounts): Builder
+    {
+        $table = $accounts->getModel()->getTable();
 
         return $accounts
             ->leftJoin(config('employee.table_prefix') . 'employees as e', fn ($join) => $join->on('e.id', '=', "{$table}.employee_id")->where("{$table}.type", '<>', AccountType::SHARED->value))
@@ -378,8 +425,7 @@ class Template extends Model
             ->where(fn (Builder $query) => $query
                 ->whereNull("{$table}.employee_id")
                 ->orWhere("{$table}.type", AccountType::SHARED->value)
-                ->orWhere(fn (Builder $query) => $query->whereNull('e.deleted_at')->where('e.status', EmployeeStatus::ACTIVE->value)))
-            ->whereRaw("COALESCE({$level('e')}, {$level('d')}, {$level('m')}, {$level('c')}) = ?", [$this->id]);
+                ->orWhere(fn (Builder $query) => $query->whereNull('e.deleted_at')->where('e.status', EmployeeStatus::ACTIVE->value)));
     }
 
     /**

@@ -2,12 +2,11 @@
 
 namespace Modules\Signature\Support;
 
-use Modules\Company\Entities\Company;
+use Illuminate\Support\Collection;
 use Modules\Core\Entities\User;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountStatus;
 use Modules\Signature\Entities\Signature;
-use Modules\Signature\Entities\Template;
 
 /**
  * The finished signatures of one mail account as every page shows them (SignatureCard.vue): its
@@ -21,6 +20,31 @@ final class AccountSignatures
      * @return array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string}|null}|null, images_public: bool}
      */
     public static function of(Account $account, ?User $admin = null): array
+    {
+        return self::all(collect([$account]), $admin)[$account->id];
+    }
+
+    /**
+     * The same for many accounts, with as many queries as for one. Their `signatures` are best
+     * loaded before.
+     *
+     * @param  Collection<int, Account>  $accounts
+     * @return array<int, array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string}|null}|null, images_public: bool}> by the account's id
+     */
+    public static function all(Collection $accounts, ?User $admin = null): array
+    {
+        // Only an account without a signature has to say why.
+        $sources = SignatureSource::many($accounts->filter(fn (Account $account) => $account->signatures->isEmpty()));
+
+        return $accounts
+            ->mapWithKeys(fn (Account $account) => [$account->id => self::row($account, $sources->get($account->id), $admin)])
+            ->all();
+    }
+
+    /**
+     * @return array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string}|null}|null, images_public: bool}
+     */
+    private static function row(Account $account, ?SignatureSource $source, ?User $admin): array
     {
         $signatures = $account->signatures
             ->sortBy(fn (Signature $signature) => [$signature->locale !== $account->default_signature_locale, $signature->locale])
@@ -36,7 +60,7 @@ final class AccountSignatures
         return [
             'email' => $account->email,
             'signatures' => $signatures,
-            'reason' => $signatures === [] ? self::reason($account, $admin) : null,
+            'reason' => $source === null ? null : self::reason($source, $admin),
             'images_public' => PublicAddress::isPublic(),
         ];
     }
@@ -46,9 +70,9 @@ final class AccountSignatures
      *
      * @return array{text: string, action: array{label: string, url: string}|null}
      */
-    private static function reason(Account $account, ?User $admin): array
+    private static function reason(SignatureSource $source, ?User $admin): array
     {
-        $source = SignatureSource::of($account);
+        $account = $source->account;
 
         if ($source->isAllowed() && $source->template() !== null) {
             return self::because(__('The signature is being prepared. Reload the page in a moment.'));
@@ -68,7 +92,7 @@ final class AccountSignatures
                 : __('The company of this account is not active, so it has no signature.'));
         }
 
-        return self::because(__('This company has no published signature yet.'), self::action($source->company, $admin));
+        return self::because(__('This company has no published signature yet.'), self::action($source, $admin));
     }
 
     /**
@@ -76,16 +100,16 @@ final class AccountSignatures
      *
      * @return array{label: string, url: string}|null
      */
-    private static function action(Company $company, User $admin): ?array
+    private static function action(SignatureSource $source, User $admin): ?array
     {
-        $draft = $company->signature_template_id === null ? null : Template::forCompany($company->id)->find($company->signature_template_id);
+        $draft = $source->companyTemplate();
 
         if ($draft !== null && $admin->can('Signature Template View') && $admin->can('Signature Template Publish') && $admin->can('publish', $draft)) {
             return ['label' => __('Finish and publish it'), 'url' => route('templates.edit', $draft)];
         }
 
         return $admin->can('Signature Template Create')
-            ? ['label' => __('Create the signature'), 'url' => route('templates.add', ['company' => $company->id])]
+            ? ['label' => __('Create the signature'), 'url' => route('templates.add', ['company' => $source->company->id])]
             : null;
     }
 

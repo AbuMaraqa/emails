@@ -2,7 +2,9 @@
 
 namespace Tests\Concerns;
 
+use Illuminate\Support\Facades\DB;
 use Modules\Company\Entities\Company;
+use Modules\Core\Entities\User;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
 use Modules\Signature\Entities\Template;
@@ -37,5 +39,23 @@ trait MakesSignatures
         $account->save();
 
         return $account;
+    }
+
+    /**
+     * How many queries opening this page takes, for a user read again as each request reads them.
+     */
+    protected function countQueries(User $user, string $path): int
+    {
+        $user = User::query()->findOrFail($user->id);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        try {
+            $this->actingAs($user)->get($this->siteUrl($path))->assertOk();
+
+            return count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+        }
     }
 }

@@ -5,6 +5,7 @@ namespace Modules\Core\Support;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\AllowedSort;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -26,6 +27,8 @@ class AdminTable
     private string $defaultSort = '-id';
 
     private ?string $tieBreaker = null;
+
+    private ?Closure $prepare = null;
 
     private function __construct(private readonly Builder $query) {}
 
@@ -66,6 +69,19 @@ class AdminTable
     public function tieBreaker(string $column): self
     {
         $this->tieBreaker = $column;
+
+        return $this;
+    }
+
+    /**
+     * What the rows of a page need and no relation gives, read once for all of them: called with the
+     * page's models before rows() turns each into a row.
+     *
+     * @param  Closure(Collection): void  $prepare
+     */
+    public function prepare(Closure $prepare): self
+    {
+        $this->prepare = $prepare;
 
         return $this;
     }
@@ -112,6 +128,10 @@ class AdminTable
             ->when($this->tieBreaker !== null, fn ($query) => $query->orderBy($this->tieBreaker))
             ->paginate($perPage)
             ->withQueryString();
+
+        if ($this->prepare !== null) {
+            ($this->prepare)($paginator->getCollection());
+        }
 
         return [
             'data' => $paginator->getCollection()->map($row)->values()->all(),

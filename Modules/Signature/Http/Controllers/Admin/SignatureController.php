@@ -5,6 +5,7 @@ namespace Modules\Signature\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Company\Entities\Company;
@@ -29,6 +30,7 @@ class SignatureController extends Controller
     public function index(Request $request): Response
     {
         $allCompanies = app(CurrentCompany::class)->id() === null;
+        $signatures = [];
 
         return Inertia::render('Signature/Signature/Index', [
             'table' => AdminTable::for(Account::query()->with(['employee.translations', 'company.translations', 'signatures']))
@@ -43,12 +45,17 @@ class SignatureController extends Controller
                 )
                 ->sorts('email', 'id')
                 ->defaultSort('email')
-                ->rows(fn (Account $account) => [
-                    'id' => $account->id,
-                    'employee' => $account->employee?->fullName(),
-                    'company' => $account->company?->name,
-                    ...AccountSignatures::of($account, $request->user()),
-                ]),
+                ->prepare(function (Collection $accounts) use (&$signatures, $request): void {
+                    $signatures = AccountSignatures::all($accounts, $request->user());
+                })
+                ->rows(function (Account $account) use (&$signatures): array {
+                    return [
+                        'id' => $account->id,
+                        'employee' => $account->employee?->fullName(),
+                        'company' => $account->company?->name,
+                        ...$signatures[$account->id],
+                    ];
+                }),
             'domainOptions' => Domain::query()->orderBy('name')->get()
                 ->map(fn (Domain $domain) => ['value' => $domain->id, 'label' => $domain->name])
                 ->all(),

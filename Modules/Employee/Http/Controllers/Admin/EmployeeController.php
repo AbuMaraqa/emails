@@ -129,7 +129,7 @@ class EmployeeController extends Controller
                 ->all(),
             // Their finished signatures, to copy for them.
             'signatures' => $request->user()->can('Signature View List')
-                ? $employee->accounts()->with('signatures')->get()->map(fn (Account $account) => AccountSignatures::of($account, $request->user()))->all()
+                ? array_values(AccountSignatures::all($employee->accounts()->with('signatures')->get(), $request->user()))
                 : null,
             'employee' => [
                 'id' => $employee->id,

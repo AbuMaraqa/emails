@@ -77,6 +77,30 @@ class TemplatePagesTest extends DatabaseTestCase
         $this->actingAs($itAdmin)->get($this->siteUrl('/ar/admin/templates'))->assertForbidden();
     }
 
+    public function test_a_long_list_of_templates_asks_no_more_than_a_short_one(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $domain = $this->makeDomain($company, 'mazayaco.ps');
+        $admin = $this->companyAdmin($company);
+        $add = function (int $from, int $to) use ($company, $domain): void {
+            foreach (range($from, $to) as $i) {
+                $template = $this->makeTemplate($company, "Template {$i}");
+                $template->publish($this->superAdmin());
+                $this->makeAccount($domain, "e{$i}", ['employee_id' => $this->makeEmployee($company, "Employee {$i}", 'Test', ['signature_template_id' => $template->id])->id]);
+            }
+        };
+        $count = fn () => $this->countQueries($admin, '/ar/admin/templates?perPage=50');
+
+        $add(1, 5);
+        $count();
+        $few = $count();
+        $add(6, 50);
+
+        $this->assertSame($few, $count());
+        $this->actingAs($admin)->get($this->siteUrl('/ar/admin/templates?perPage=50'))
+            ->assertInertia(fn (Assert $page) => $page->where('table.data', fn ($rows) => count($rows) === 50 && collect($rows)->every(fn ($row) => $row['accounts_count'] === 1)));
+    }
+
     public function test_company_admin_adds_and_edits_a_template(): void
     {
         $company = $this->makeCompany('Mazaya');

@@ -156,6 +156,45 @@ class SignaturePagesTest extends DatabaseTestCase
         $this->actingAs($admin)->get($this->siteUrl('/en/admin/signatures?filter[ready]=0'))->assertInertia(fn (Assert $page) => $page->where('table.meta.total', 1));
     }
 
+    /**
+     * Why each account has none is found for the whole page at once, however many there are: in one
+     * company, and for a Super Admin with every account in another company.
+     */
+    public function test_a_long_list_without_signatures_asks_no_more_than_a_short_one(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $company->update(['signature_template_id' => $this->makeTemplate($company)->id]);
+        $domain = $this->makeDomain($company, 'mazayaco.ps');
+        $admin = $this->companyAdmin($company);
+        $add = function (int $from, int $to) use ($company, $domain): void {
+            foreach (range($from, $to) as $i) {
+                $employee = $this->makeEmployee($company, "Employee {$i}", 'Test', ['department_id' => $this->makeDepartment($company, "Department {$i}")->id, 'status' => $i % 2 ? EmployeeStatus::ACTIVE : EmployeeStatus::INACTIVE]);
+                $this->makeAccount($domain, "e{$i}", ['employee_id' => $employee->id]);
+                $other = $this->makeCompany("Company {$i}");
+                $other->update(['signature_template_id' => $this->makeTemplate($other)->id]);
+                $this->makeAccount($this->makeDomain($other, "c{$i}.ps"), 'info');
+            }
+        };
+        $count = fn (User $user) => $this->countQueries($user, '/ar/admin/signatures?perPage=100');
+
+        $add(1, 5);
+        $this->withSession([CurrentCompany::SESSION_KEY => null]);
+        $count($this->superAdmin());
+        $few = [$count($this->superAdmin())];
+        $this->withSession([CurrentCompany::SESSION_KEY => $company->id]);
+        $few[] = $count($admin);
+
+        auth()->logout();
+        $add(6, 50);
+        $this->withSession([CurrentCompany::SESSION_KEY => null]);
+        $many = [$count($this->superAdmin())];
+        $this->withSession([CurrentCompany::SESSION_KEY => $company->id]);
+        $many[] = $count($admin);
+
+        $this->assertSame($few, $many);
+        $this->assertLessThan(60, max($many));
+    }
+
     public function test_both_languages_are_listed(): void
     {
         [$company, , $account] = $this->signedCompany('Mazaya', 'mazayaco.ps', 'Shadi');

@@ -68,7 +68,7 @@ class ProfileController extends Controller
                 ])
                 ->all(),
             // No id and no template name: only what they copy.
-            'signatures' => $employee->accounts()->with('signatures')->get()->map(fn (Account $account) => AccountSignatures::of($account))->all(),
+            'signatures' => array_values(AccountSignatures::all($employee->accounts()->with('signatures')->get())),
             ...$this->editForm($employee),
         ]);
     }
