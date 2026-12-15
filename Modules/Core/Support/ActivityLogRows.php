@@ -48,6 +48,7 @@ final class ActivityLogRows
         'password-changed' => 'Password changed by its owner',
         'password-reset-by-link' => 'Password reset from an e-mailed link',
         'role-changed' => 'Role changed',
+        'companies-changed' => 'Companies changed',
         'renamed' => 'Renamed',
         'permissions-changed' => 'Permissions changed',
         'two-factor-enabled' => 'Two-factor setup started',

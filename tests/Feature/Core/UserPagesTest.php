@@ -9,10 +9,13 @@ use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
 use Spatie\Permission\Models\Role;
+use Tests\Concerns\MakesCompanies;
 use Tests\DatabaseTestCase;
 
 class UserPagesTest extends DatabaseTestCase
 {
+    use MakesCompanies;
+
     public function test_index_lists_users_and_filters_by_role(): void
     {
         $this->userWithRole(UserRole::IT_ADMIN);
@@ -44,6 +47,7 @@ class UserPagesTest extends DatabaseTestCase
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
                 'role' => UserRole::COMPANY_ADMIN->value,
+                'companies' => [$this->makeCompany()->id],
             ])
             ->assertRedirect('/ar/admin/users');
 
@@ -189,6 +193,7 @@ class UserPagesTest extends DatabaseTestCase
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
                 'role' => UserRole::COMPANY_ADMIN->value,
+                'companies' => [$this->makeCompany()->id],
             ])
             ->assertSessionHasNoErrors();
 
@@ -214,6 +219,7 @@ class UserPagesTest extends DatabaseTestCase
                 'status' => UserStatus::INACTIVE->value,
                 'locale' => 'ar',
                 'role' => UserRole::IT_ADMIN->value,
+                'companies' => [$this->makeCompany()->id],
             ])
             ->assertSessionHasNoErrors();
 
@@ -305,6 +311,7 @@ class UserPagesTest extends DatabaseTestCase
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
             'role' => UserRole::IT_ADMIN->value,
+            'companies' => [$this->makeCompany()->id],
         ]);
         $user = User::where('email', 'logged@example.com')->firstOrFail();
 

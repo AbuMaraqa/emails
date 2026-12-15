@@ -11,6 +11,7 @@ use PragmaRX\Google2FA\Google2FA;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Tests\Concerns\MakesCompanies;
 use Tests\DatabaseTestCase;
 
 /**
@@ -19,6 +20,8 @@ use Tests\DatabaseTestCase;
  */
 class SecurityAuditTest extends DatabaseTestCase
 {
+    use MakesCompanies;
+
     public function test_a_role_change_on_a_user_is_audited(): void
     {
         $superAdmin = $this->superAdmin();
@@ -32,6 +35,7 @@ class SecurityAuditTest extends DatabaseTestCase
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
                 'role' => UserRole::COMPANY_ADMIN->value,
+                'companies' => [$this->makeCompany()->id],
             ])
             ->assertSessionHasNoErrors();
 
@@ -50,6 +54,7 @@ class SecurityAuditTest extends DatabaseTestCase
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
             'role' => UserRole::COMPANY_ADMIN->value,
+            'companies' => [$this->makeCompany()->id],
         ]);
 
         $this->assertSame(1, Activity::query()->where('event', 'role-changed')->where('subject_id', $user->id)->count());

@@ -2,10 +2,15 @@
 
 namespace Modules\Core\Http\Requests\Admin;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
+use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
+use Modules\Core\Support\CurrentCompany;
 use Illuminate\Validation\Validator;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
@@ -16,13 +21,14 @@ class UserRequest extends FormRequest
 {
     /**
      * The route's `can` middleware checked the permission; editing a Super Admin also needs the
-     * policy, before any validation message can say something about that account.
+     * policy, before any validation message can say something about that account (and another
+     * company's account is a 404).
      */
-    public function authorize(): bool
+    public function authorize(): Response|bool
     {
         $user = $this->route('user');
 
-        return ! $user instanceof User || $this->user()->can('update', $user);
+        return $user instanceof User ? Gate::inspect('update', $user) : true;
     }
 
     /**
@@ -50,7 +56,32 @@ class UserRequest extends FormRequest
             'locale' => ['required', Rule::in(array_keys(config('app.locales')))],
             // One role per user. Rule::in compares the exact stored name: MySQL's `exists` ignores case ("super admin").
             'role' => ['bail', 'required', 'string', Rule::in(Role::query()->where('guard_name', 'web')->pluck('name')->all())],
+            // Every role but Super Admin works in at least one company; the actor gives only their own.
+            'companies' => [Rule::requiredIf(fn () => $this->input('role') !== UserRole::SUPER_ADMIN->value), 'array'],
+            'companies.*' => ['integer', 'distinct', $this->companyRule()],
         ];
+    }
+
+    /**
+     * A Super Admin gives any company that exists; anyone else only one of their own.
+     */
+    private function companyRule(): Exists|In
+    {
+        $allowed = app(CurrentCompany::class)->allowedIds($this->user());
+
+        return $allowed === null
+            ? Rule::exists(config('company.table_prefix') . 'companies', 'id')->withoutTrashed()
+            : Rule::in($allowed);
+    }
+
+    /**
+     * The chosen company ids, once `companies` passed validation.
+     *
+     * @return list<int>
+     */
+    public function companyIds(): array
+    {
+        return array_map('intval', (array) $this->validated('companies', []));
     }
 
     /**
@@ -111,6 +142,20 @@ class UserRequest extends FormRequest
             'status' => __('Status'),
             'locale' => __('Language'),
             'role' => __('Role'),
+            'companies' => __('Companies'),
+            'companies.*' => __('Company'),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'companies.required' => __('Choose at least one company.'),
+            'companies.*.in' => __('You can only give access to your own companies.'),
+            'companies.*.exists' => __('This company does not exist.'),
         ];
     }
 }

@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Policies;
 
+use Illuminate\Auth\Access\Response;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Spatie\Permission\Models\Permission;
@@ -14,19 +15,25 @@ use Spatie\Permission\Models\Role;
 class UserPolicy
 {
     /**
-     * Only a Super Admin manages a Super Admin: `User Update` must not be a way to take over the platform.
+     * Only a Super Admin manages a Super Admin: `User Update` must not be a way to take over the
+     * platform. Anyone else manages only the people of their own companies: another company's
+     * account is a 404, as if it did not exist.
      */
-    public function manage(User $actor, User $target): bool
+    public function manage(User $actor, User $target): Response
     {
-        return ! $target->isSuperAdmin() || $actor->isSuperAdmin();
+        if ($target->isSuperAdmin() && ! $actor->isSuperAdmin()) {
+            return Response::deny();
+        }
+
+        return $target->isVisibleTo($actor) ? Response::allow() : Response::denyAsNotFound();
     }
 
-    public function update(User $actor, User $target): bool
+    public function update(User $actor, User $target): Response
     {
         return $this->manage($actor, $target);
     }
 
-    public function delete(User $actor, User $target): bool
+    public function delete(User $actor, User $target): Response
     {
         return $this->manage($actor, $target);
     }

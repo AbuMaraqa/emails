@@ -3,6 +3,7 @@
 namespace Modules\Core\Entities;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -124,6 +125,69 @@ class User extends Authenticatable implements HasMedia
     public function forgetCompanyIds(): void
     {
         $this->companyIdsCache = null;
+    }
+
+    /**
+     * The accounts $actor may see and manage: a Super Admin sees everyone; anyone else sees
+     * themself and the people who share one of their companies, never a Super Admin.
+     */
+    public function scopeVisibleTo(Builder $query, User $actor): Builder
+    {
+        if ($actor->isSuperAdmin()) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $query) => $query
+            ->whereKey($actor->id)
+            ->orWhere(fn (Builder $query) => $query
+                ->whereHas('companies', fn (Builder $query) => $query->whereIn($query->qualifyColumn('id'), $actor->companyIds()))
+                ->withoutRole(UserRole::SUPER_ADMIN->value)));
+    }
+
+    public function isVisibleTo(User $actor): bool
+    {
+        if ($actor->isSuperAdmin() || $this->is($actor)) {
+            return true;
+        }
+
+        return ! $this->isSuperAdmin() && array_intersect($this->companyIds(), $actor->companyIds()) !== [];
+    }
+
+    /**
+     * Sets the companies this account may manage. $allowedIds are the ones the actor may give or
+     * take (null: all, a Super Admin): the account's other companies stay as they are. A Super
+     * Admin keeps none: they reach every company. A change is audited, old ids → new ids.
+     *
+     * @param  list<int>  $ids
+     * @param  list<int>|null  $allowedIds
+     */
+    public function syncCompanies(array $ids, ?array $allowedIds = null): void
+    {
+        $old = $this->companyIds();
+        $ids = array_map('intval', $ids);
+
+        if ($allowedIds !== null) {
+            $ids = [...array_intersect($ids, $allowedIds), ...array_diff($old, $allowedIds)];
+        }
+
+        $new = $this->isSuperAdmin() ? [] : array_values(array_unique($ids));
+
+        $this->companies()->sync($new);
+        $this->forgetCompanyIds();
+
+        sort($old);
+        sort($new);
+
+        if ($old === $new) {
+            return;
+        }
+
+        activity(class_basename($this))
+            ->performedOn($this)
+            ->causedBy(auth()->user())
+            ->event('companies-changed')
+            ->withChanges(['old' => ['companies' => $old], 'attributes' => ['companies' => $new]])
+            ->log('The companies of this account were changed');
     }
 
     public function isSuperAdmin(): bool

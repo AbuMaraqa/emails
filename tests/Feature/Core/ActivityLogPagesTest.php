@@ -9,10 +9,13 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
+use Tests\Concerns\MakesCompanies;
 use Tests\DatabaseTestCase;
 
 class ActivityLogPagesTest extends DatabaseTestCase
 {
+    use MakesCompanies;
+
     public function test_activity_log_lists_user_changes(): void
     {
         $superAdmin = $this->superAdmin();
@@ -24,6 +27,7 @@ class ActivityLogPagesTest extends DatabaseTestCase
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
             'role' => UserRole::IT_ADMIN->value,
+            'companies' => [$this->makeCompany()->id],
         ])->assertSessionHasNoErrors();
 
         $user = User::where('email', 'logged@example.com')->firstOrFail();
@@ -61,6 +65,7 @@ class ActivityLogPagesTest extends DatabaseTestCase
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
             'role' => UserRole::IT_ADMIN->value,
+            'companies' => [$this->makeCompany()->id],
         ]);
 
         // IT Admin opens the log but has no `User View List`: user entries are not theirs to read.

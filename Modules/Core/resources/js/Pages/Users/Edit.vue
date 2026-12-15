@@ -18,6 +18,7 @@ const props = defineProps<{
     roleOptions: Option[];
     statusOptions: Option[];
     localeOptions: Option[];
+    companyOptions: Option[];
 }>();
 
 const { id: _id, ...values } = props.user;
@@ -27,7 +28,7 @@ const form = useForm<UserForm>({ ...values });
 <template>
     <PageHeader :title="t('Edit User')" :parents="[{ title: t('Users List'), href: route('users.index') }]" />
     <form @submit.prevent="form.put(route('users.update', user.id))">
-        <UserFields :form="form" :role-options="roleOptions" :status-options="statusOptions" :locale-options="localeOptions" editing />
+        <UserFields :form="form" :role-options="roleOptions" :status-options="statusOptions" :locale-options="localeOptions" :company-options="companyOptions" editing />
         <FormActions :processing="form.processing" :cancel-href="route('users.index')" :submit-label="t('Update')" />
     </form>
 </template>

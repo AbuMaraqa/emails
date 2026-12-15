@@ -8,23 +8,30 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserStatus;
 use Modules\Core\Http\Requests\Admin\UserPasswordRequest;
 use Modules\Core\Http\Requests\Admin\UserRequest;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
+use Modules\Core\Support\CurrentCompany;
 use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
+    /**
+     * A Super Admin sees everyone; anyone else the people of their own companies (and only those
+     * companies on each row).
+     */
     public function index(Request $request): Response
     {
         return Inertia::render('Core/Users/Index', [
-            'table' => AdminTable::for(User::query()->with('roles'))
+            'table' => AdminTable::for(User::query()->visibleTo($request->user())->with(['roles', 'companies.translations']))
                 ->search(['name', 'email'], null)
                 ->filters(
                     AdminFilter::relation('role', 'roles'),
+                    AdminFilter::relation('company', 'companies'),
                     AdminFilter::exact('status'),
                     AdminFilter::text('name'),
                     AdminFilter::text('email'),
@@ -41,6 +48,10 @@ class UserController extends Controller
                         'name' => $role->name,
                         'label' => __($role->name),
                     ])->values(),
+                    'companies' => $user->companies->map(fn (Company $company) => [
+                        'id' => $company->id,
+                        'name' => (string) $company->name,
+                    ])->values(),
                     'created_at' => $user->created_at?->format('Y-m-d H:i'),
                     'updated_at' => $user->updated_at?->format('Y-m-d H:i'),
                     'can_manage' => $request->user()->can('manage', $user),
@@ -49,6 +60,7 @@ class UserController extends Controller
                 ->map(fn (Role $role) => ['value' => $role->id, 'label' => __($role->name)])
                 ->values(),
             'statusOptions' => $this->statusOptions(),
+            'companyOptions' => $this->companyOptions(),
         ]);
     }
 
@@ -58,6 +70,7 @@ class UserController extends Controller
             'roleOptions' => $this->assignableRoles($request->user()),
             'statusOptions' => $this->statusOptions(),
             'localeOptions' => $this->localeOptions(),
+            'companyOptions' => $this->companyOptions(),
         ]);
     }
 
@@ -65,11 +78,14 @@ class UserController extends Controller
     {
         $data = $request->validated();
         $role = $request->assignedRole();
+        $companyIds = $request->companyIds();
+        $allowed = app(CurrentCompany::class)->allowedIds($request->user());
 
-        DB::transaction(function () use ($data, $role): void {
-            $user = User::create(collect($data)->except('role')->all());
+        DB::transaction(function () use ($data, $role, $companyIds, $allowed): void {
+            $user = User::create(collect($data)->except(['role', 'companies'])->all());
             $user->forceFill(['email_verified_at' => now()])->save();
             $user->setRole($role);
+            $user->syncCompanies($companyIds, $allowed);
         });
 
         return to_route('users.index')->with('success', __('User saved successfully.'));
@@ -87,10 +103,13 @@ class UserController extends Controller
                 'status' => $user->status->value,
                 'locale' => $user->locale,
                 'role' => $user->roles->first()?->name,
+                // Only the companies the actor manages: the account's others are not theirs to see.
+                'companies' => $user->companies()->pluck($user->companies()->getRelated()->qualifyColumn('id'))->map(fn ($id) => (int) $id)->values()->all(),
             ],
             'roleOptions' => $this->assignableRoles($request->user()),
             'statusOptions' => $this->statusOptions(),
             'localeOptions' => $this->localeOptions(),
+            'companyOptions' => $this->companyOptions(),
         ]);
     }
 
@@ -100,10 +119,14 @@ class UserController extends Controller
 
         $data = $request->validated();
         $role = $request->assignedRole();
+        $companyIds = $request->companyIds();
+        $allowed = app(CurrentCompany::class)->allowedIds($request->user());
 
-        DB::transaction(function () use ($user, $data, $role): void {
-            $user->update(collect($data)->except('role')->all());
+        DB::transaction(function () use ($user, $data, $role, $companyIds, $allowed): void {
+            $user->update(collect($data)->except(['role', 'companies'])->all());
             $user->setRole($role);
+            // Companies the actor does not manage stay on the account as they were.
+            $user->syncCompanies($companyIds, $allowed);
 
             // A switched-off account is signed out everywhere, "remember me" included.
             if ($user->wasChanged('status') && ! $user->isActive()) {
@@ -135,6 +158,13 @@ class UserController extends Controller
             return back()->with('error', __('The platform must keep at least one Super Admin.'));
         }
 
+        // The account also works for a company the actor does not manage: deleting it would take it from there too.
+        $allowed = app(CurrentCompany::class)->allowedIds($request->user());
+
+        if ($allowed !== null && array_diff($user->companyIds(), $allowed) !== []) {
+            return back()->with('error', __('This user also works in other companies. Remove your companies from their account instead.'));
+        }
+
         $user->delete();
 
         return back()->with('success', __('User deleted successfully.'));
@@ -150,6 +180,19 @@ class UserController extends Controller
         return Role::query()->where('guard_name', 'web')->with('permissions')->orderBy('id')->get()
             ->filter(fn (Role $role) => $actor->can('assignRole', [User::class, $role]))
             ->map(fn (Role $role) => ['value' => $role->name, 'label' => __($role->name)])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The companies the actor may give (Company's scope: a Super Admin gets all of them).
+     *
+     * @return list<array{value: int, label: string}>
+     */
+    private function companyOptions(): array
+    {
+        return Company::query()->with('translations')->orderBy('id')->get()
+            ->map(fn (Company $company) => ['value' => $company->id, 'label' => (string) $company->name])
             ->values()
             ->all();
     }

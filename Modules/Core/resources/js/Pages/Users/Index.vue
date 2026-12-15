@@ -29,12 +29,13 @@ interface Row {
     status: number;
     status_label: string;
     roles: { name: string; label: string }[];
+    companies: { id: number; name: string }[];
     created_at: string | null;
     updated_at: string | null;
     can_manage: boolean;
 }
 
-const props = defineProps<{ table: TablePayload<Row>; roleOptions: Option[]; statusOptions: Option[] }>();
+const props = defineProps<{ table: TablePayload<Row>; roleOptions: Option[]; statusOptions: Option[]; companyOptions: Option[] }>();
 
 const viewing = ref<Row | null>(null);
 const resetting = ref<Row | null>(null);
@@ -55,6 +56,7 @@ const columns = computed<TableColumn[]>(() => [
     { key: 'name', label: t('Name'), sort: 'name' },
     { key: 'email', label: t('Email'), sort: 'email' },
     { key: 'roles', label: t('Roles') },
+    { key: 'companies', label: t('Companies'), toggleable: true },
     { key: 'status', label: t('Status') },
     { key: 'created_at', label: t('Created At'), sort: 'created_at', toggleable: true },
     { key: 'updated_at', label: t('Updated At'), sort: 'updated_at', toggleable: true, hidden: true },
@@ -62,6 +64,7 @@ const columns = computed<TableColumn[]>(() => [
 
 const filters = computed<TableFilter[]>(() => [
     { key: 'role', label: t('Roles'), options: props.roleOptions },
+    { key: 'company', label: t('Company'), options: props.companyOptions },
     { key: 'status', label: t('Status'), options: props.statusOptions },
     { type: 'text', key: 'name', label: t('Name') },
     { type: 'text', key: 'email', label: t('Email') },
@@ -93,6 +96,11 @@ async function remove(row: Row): Promise<void> {
         <template #cell-roles="{ row }">
             <span class="flex flex-wrap gap-1">
                 <Badge v-for="role in row.roles" :key="role.name" :tone="role.name === 'Super Admin' ? 'danger' : 'brand'">{{ role.label }}</Badge>
+            </span>
+        </template>
+        <template #cell-companies="{ row }">
+            <span class="flex flex-wrap gap-1">
+                <Badge v-for="company in row.companies" :key="company.id">{{ company.name }}</Badge>
             </span>
         </template>
         <template #cell-status="{ row }">

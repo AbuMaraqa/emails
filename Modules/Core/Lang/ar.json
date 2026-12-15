@@ -140,5 +140,14 @@
     "Recovery codes replaced": "استُبدلت رموز الاسترداد",
 
     "Choose a company first.": "اختر شركة أولًا.",
-    "You cannot add records to this company.": "لا يمكنك الإضافة إلى هذه الشركة."
+    "You cannot add records to this company.": "لا يمكنك الإضافة إلى هذه الشركة.",
+
+    "Select companies": "اختر الشركات",
+    "The account sees and manages only these companies.": "لا يرى صاحب الحساب ولا يدير إلا هذه الشركات.",
+    "A Super Admin reaches every company.": "يصل المدير العام إلى كل الشركات.",
+    "Choose at least one company.": "اختر شركة واحدة على الأقل.",
+    "You can only give access to your own companies.": "لا يمكنك منح الوصول إلا إلى شركاتك.",
+    "This company does not exist.": "هذه الشركة غير موجودة.",
+    "This user also works in other companies. Remove your companies from their account instead.": "يعمل هذا المستخدم في شركات أخرى أيضًا. أزل شركاتك من حسابه بدلًا من حذفه.",
+    "Companies changed": "تغيّرت الشركات"
 }

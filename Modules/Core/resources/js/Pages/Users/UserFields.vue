@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { InertiaForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
+import MultiSelect from '@/Components/form/MultiSelect.vue';
 import SelectInput, { type Option } from '@/Components/form/SelectInput.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -14,15 +16,25 @@ export interface UserForm {
     locale: string;
     /** One role per user: its stored name. */
     role: string | null;
+    /** The companies the account may manage, among those the signed-in admin manages. */
+    companies: number[];
 }
 
-defineProps<{
+const props = defineProps<{
     form: InertiaForm<UserForm>;
     roleOptions: Option[];
     statusOptions: Option[];
     localeOptions: Option[];
+    companyOptions: Option[];
     editing?: boolean;
 }>();
+
+/** The list's own error, or the first one about a single company in it. */
+const companiesError = computed(() => {
+    const errors = props.form.errors as Record<string, string | undefined>;
+
+    return errors.companies ?? Object.entries(errors).find(([key]) => key.startsWith('companies.'))?.[1];
+});
 </script>
 
 <template>
@@ -46,8 +58,23 @@ defineProps<{
             </div>
         </Card>
 
-        <Card :title="t('Role')">
-            <SelectInput v-model="form.role" :options="roleOptions" required :placeholder="t('Select Role')" :error="form.errors.role" />
-        </Card>
+        <div class="grid content-start gap-4">
+            <Card :title="t('Role')">
+                <SelectInput v-model="form.role" :options="roleOptions" required :placeholder="t('Select Role')" :error="form.errors.role" />
+            </Card>
+
+            <Card :title="t('Companies')">
+                <p v-if="form.role === 'Super Admin'" class="text-sm text-muted">{{ t('A Super Admin reaches every company.') }}</p>
+                <MultiSelect
+                    v-else
+                    v-model="form.companies as (string | number)[]"
+                    :options="companyOptions"
+                    required
+                    :placeholder="t('Select companies')"
+                    :hint="t('The account sees and manages only these companies.')"
+                    :error="companiesError"
+                />
+            </Card>
+        </div>
     </div>
 </template>

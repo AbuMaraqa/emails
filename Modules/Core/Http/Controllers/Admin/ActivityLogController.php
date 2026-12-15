@@ -24,11 +24,20 @@ class ActivityLogController extends Controller
     {
         // Only entries about records the viewer may list (a user's entries need User View List...).
         // Entries about no model (settings) go by their log name instead.
+        // A user's entries only while that account is visible to the viewer (UserPolicy): another
+        // company's people stay out of a Company Admin's log.
         $types = ActivityLogRows::visibleTypes($request->user());
         $logNames = ActivityLogRows::visibleLogNames($request->user());
-        $visible = fn () => Activity::query()->where(fn (Builder $query) => $query
-            ->whereIn('subject_type', $types)
-            ->orWhere(fn (Builder $query) => $query->whereNull('subject_type')->whereIn('log_name', $logNames)));
+        $visibleUsers = User::query()->visibleTo($request->user())->select('id');
+        $visible = fn () => Activity::query()->where(function (Builder $query) use ($types, $logNames, $visibleUsers): void {
+            foreach ($types as $type) {
+                $query->orWhere(fn (Builder $query) => $query
+                    ->where('subject_type', $type)
+                    ->when($type === User::class, fn (Builder $query) => $query->whereIn('subject_id', $visibleUsers)));
+            }
+
+            $query->orWhere(fn (Builder $query) => $query->whereNull('subject_type')->whereIn('log_name', $logNames));
+        });
 
         $causerIds = $visible()
             ->where('causer_type', (new User)->getMorphClass())

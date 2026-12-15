@@ -2,7 +2,7 @@
 import Modal from '@/Components/ui/Modal.vue';
 import { t } from '@/lib/i18n';
 
-defineProps<{ user: { name: string; email: string; roles: { label: string }[] } }>();
+defineProps<{ user: { name: string; email: string; roles: { label: string }[]; companies: { name: string }[] } }>();
 
 const open = defineModel<boolean>('open', { required: true });
 </script>
@@ -21,6 +21,10 @@ const open = defineModel<boolean>('open', { required: true });
             <div>
                 <dt class="text-gray-500 dark:text-gray-400">{{ t('Roles') }}</dt>
                 <dd class="text-gray-800 dark:text-white/90">{{ user.roles.map((role) => role.label).join('، ') }}</dd>
+            </div>
+            <div v-if="user.companies.length">
+                <dt class="text-gray-500 dark:text-gray-400">{{ t('Companies') }}</dt>
+                <dd class="text-gray-800 dark:text-white/90">{{ user.companies.map((company) => company.name).join('، ') }}</dd>
             </div>
         </dl>
     </Modal>

@@ -2,14 +2,20 @@
 
 namespace Modules\Core\Http\Requests\Admin;
 
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rules\Password;
 
 class UserPasswordRequest extends FormRequest
 {
-    public function authorize(): bool
+    /**
+     * The route's `can` middleware checked the permission; the policy decides on this account
+     * before any validation message is shown (another company's account is a 404).
+     */
+    public function authorize(): Response
     {
-        return true; // the route's `can` middleware and the controller's policy check decide
+        return Gate::inspect('update', $this->route('user'));
     }
 
     /**

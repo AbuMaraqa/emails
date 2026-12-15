@@ -11,7 +11,7 @@ import { route } from '@/lib/route';
 import UserFields, { type UserForm } from './UserFields.vue';
 
 defineOptions({ layout: AdminLayout });
-defineProps<{ roleOptions: Option[]; statusOptions: Option[]; localeOptions: Option[] }>();
+defineProps<{ roleOptions: Option[]; statusOptions: Option[]; localeOptions: Option[]; companyOptions: Option[] }>();
 
 const form = useForm<UserForm>({
     name: '',
@@ -20,13 +20,14 @@ const form = useForm<UserForm>({
     status: 1,
     locale: 'ar',
     role: null,
+    companies: [],
 });
 </script>
 
 <template>
     <PageHeader :title="t('Add User')" :parents="[{ title: t('Users List'), href: route('users.index') }]" />
     <form @submit.prevent="form.post(route('users.store'))">
-        <UserFields :form="form" :role-options="roleOptions" :status-options="statusOptions" :locale-options="localeOptions" />
+        <UserFields :form="form" :role-options="roleOptions" :status-options="statusOptions" :locale-options="localeOptions" :company-options="companyOptions" />
         <FormActions :processing="form.processing" :cancel-href="route('users.index')" :submit-label="t('Add User')" />
     </form>
 </template>
