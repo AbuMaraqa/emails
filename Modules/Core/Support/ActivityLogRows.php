@@ -3,8 +3,12 @@
 namespace Modules\Core\Support;
 
 use Illuminate\Contracts\Auth\Access\Authorizable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Modules\Company\Entities\Company;
+use Modules\Core\Entities\User;
+use Modules\Core\Traits\BelongsToCompany;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -32,6 +36,12 @@ final class ActivityLogRows
     private const SUBJECTS = [
         'Modules\Core\Entities\User' => ['User', 'User View List'],
         'Spatie\Permission\Models\Role' => ['Role', 'Roles And Permissions View List'],
+        'Modules\Company\Entities\Company' => ['Company', 'Company View List'],
+        'Modules\Employee\Entities\Department' => ['Department', 'Department View List'],
+        'Modules\Employee\Entities\Employee' => ['Employee', 'Employee View List'],
+        'Modules\Employee\Entities\ProfileRequest' => ['Profile request', 'Employee Profile Request Review'],
+        'Modules\Mail\Entities\Domain' => ['Domain', 'Domain View List'],
+        'Modules\Mail\Entities\Account' => ['Mail account', 'Mail Account View List'],
     ];
 
     /**
@@ -82,6 +92,55 @@ final class ActivityLogRows
     }
 
     /**
+     * Keeps the entries about $type that belong to the companies in $allowed (null: every company,
+     * a Super Admin), deleted records included.
+     *
+     * @param  class-string  $type  one of visibleTypes()
+     * @param  list<int>|null  $allowed
+     */
+    public static function limitToCompanies(Builder $query, string $type, User $user, ?array $allowed): Builder
+    {
+        $query->where('subject_type', $type);
+
+        return match (true) {
+            $allowed === null => $query,
+            $type === User::class => $query->whereIn('subject_id', User::query()->visibleTo($user)->select('id')),
+            $type === Company::class => $query->whereIn('subject_id', $allowed),
+            in_array(BelongsToCompany::class, class_uses_recursive($type), true) => self::limitOwnedRecords($query, $type, $allowed),
+            default => $query,
+        };
+    }
+
+    /**
+     * Entries about records one of the companies owns now, without those written while the record
+     * was another company's. A record whose row is gone (a profile request replaced by a newer one)
+     * is known by the company written in the entry itself.
+     *
+     * @param  class-string  $type
+     * @param  list<int>  $allowed
+     */
+    private static function limitOwnedRecords(Builder $query, string $type, array $allowed): Builder
+    {
+        $softDeletes = in_array(SoftDeletes::class, class_uses_recursive($type), true);
+        $owned = $type::withoutCompanyScope()
+            ->when($softDeletes, fn (Builder $query) => $query->withTrashed())
+            ->whereIn('company_id', $allowed)
+            ->select('id');
+
+        $query->where(fn (Builder $query) => $query
+            ->whereIn('subject_id', $owned)
+            ->when(! $softDeletes, fn (Builder $query) => $query
+                ->orWhereIn('attribute_changes->attributes->company_id', $allowed)
+                ->orWhereIn('attribute_changes->old->company_id', $allowed)));
+
+        foreach (['attribute_changes->attributes->company_id', 'attribute_changes->old->company_id'] as $path) {
+            $query->where(fn (Builder $query) => $query->whereNull($path)->orWhereIn($path, $allowed));
+        }
+
+        return $query;
+    }
+
+    /**
      * The log names among the entries $user may see, for the filter.
      *
      * @param  iterable<string>  $logNames
@@ -91,10 +150,20 @@ final class ActivityLogRows
     {
         return collect($logNames)
             ->filter()
-            ->map(fn (string $name) => ['value' => $name, 'label' => __($name)])
+            ->map(fn (string $name) => ['value' => $name, 'label' => self::logNameLabel($name)])
             ->sortBy('label')
             ->values()
             ->all();
+    }
+
+    /**
+     * A model's log name is its class name (useLogName in each model).
+     */
+    private static function logNameLabel(string $name): string
+    {
+        $subject = collect(self::SUBJECTS)->first(fn (array $subject, string $type) => class_basename($type) === $name);
+
+        return __($subject[0] ?? $name);
     }
 
     public static function subjectLabel(?string $type, ?string $logName = null): string

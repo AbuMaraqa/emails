@@ -25,23 +25,20 @@ class ActivityLogController extends Controller
     {
         // Only entries about records the viewer may list (a user's entries need User View List...).
         // Entries about no model (settings) go by their log name instead.
-        // A user's entries only while that account is visible to the viewer (UserPolicy): another
-        // company's people stay out of a Company Admin's log.
+        // Of those, only the records of the viewer's own companies: another company's people,
+        // employees, domains... stay out of a Company Admin's log.
         $types = ActivityLogRows::visibleTypes($request->user());
         $logNames = ActivityLogRows::visibleLogNames($request->user());
-        $visibleUsers = User::query()->visibleTo($request->user())->select('id');
         $allowed = app(CurrentCompany::class)->allowedIds($request->user());
         $visible = fn () => Activity::query()
             ->when($allowed !== null, fn (Builder $query) => $this->withoutHiddenCompanyChanges($query, $allowed))
-            ->where(function (Builder $query) use ($types, $logNames, $visibleUsers): void {
-            foreach ($types as $type) {
-                $query->orWhere(fn (Builder $query) => $query
-                    ->where('subject_type', $type)
-                    ->when($type === User::class, fn (Builder $query) => $query->whereIn('subject_id', $visibleUsers)));
-            }
+            ->where(function (Builder $query) use ($request, $types, $logNames, $allowed): void {
+                foreach ($types as $type) {
+                    $query->orWhere(fn (Builder $query) => ActivityLogRows::limitToCompanies($query, $type, $request->user(), $allowed));
+                }
 
-            $query->orWhere(fn (Builder $query) => $query->whereNull('subject_type')->whereIn('log_name', $logNames));
-        });
+                $query->orWhere(fn (Builder $query) => $query->whereNull('subject_type')->whereIn('log_name', $logNames));
+            });
 
         $companyNames = ActivityLogRows::companyNames();
 

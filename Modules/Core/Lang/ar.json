@@ -133,6 +133,8 @@
     "Password reset from an e-mailed link": "أُعيد تعيين كلمة المرور من رابط البريد",
     "Setting": "الإعدادات",
     "Role changed": "تغيّر الدور",
+    "Profile request": "طلب تعديل بيانات",
+    "Mail account": "حساب بريد",
     "Renamed": "تغيّر الاسم",
     "Permissions changed": "تغيّرت الصلاحيات",
     "Two-factor setup started": "بدأ إعداد التحقق بخطوتين",
