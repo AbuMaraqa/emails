@@ -36,6 +36,7 @@ const operationLabels: Record<string, string> = {
     activateMailbox: 'Activate on server',
     resetMailboxPassword: 'Reset password',
     deleteMailbox: 'Delete on server',
+    pullIdentity: 'Signature delivered to Roundcube',
 };
 
 /** Suspend shows for a working mailbox, Activate for a suspended one. */

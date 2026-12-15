@@ -15,6 +15,7 @@ use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\CurrentCompany;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
+use Modules\Signature\Entities\Signature;
 use Modules\Signature\Jobs\RenderSignatures;
 use Modules\Signature\Support\AccountSignatures;
 use Spatie\QueryBuilder\AllowedFilter;
@@ -57,6 +58,7 @@ class SignatureController extends Controller
                         'employee' => $account->employee?->fullName(),
                         'company' => $account->company?->name,
                         ...$signatures[$account->id],
+                        'delivered_at' => $this->deliveredAt($account),
                     ];
                 }),
             'domainOptions' => Domain::query()->orderBy('name')->get()
@@ -68,7 +70,20 @@ class SignatureController extends Controller
                     ->all()
                 : [],
             'allCompanies' => $allCompanies,
+            // Before the plugin is set up nothing can arrive: the list says nothing about it.
+            'roundcube' => filled(config('services.roundcube.secret')),
         ]);
+    }
+
+    /**
+     * When Roundcube was given the account's signatures as they are now; null while one of them has
+     * not reached it.
+     */
+    private function deliveredAt(Account $account): ?string
+    {
+        return $account->signatures->every(fn (Signature $signature) => $signature->isDelivered())
+            ? $account->signatures->max('roundcube_synced_at')?->format('Y-m-d H:i')
+            : null;
     }
 
     /**

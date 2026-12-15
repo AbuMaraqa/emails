@@ -130,6 +130,7 @@
     "Delete :name on the server?": "حذف :name من الخادم؟",
     "The mailbox and all its mail are removed from the mail server. This cannot be undone.": "سيُحذف الصندوق وكل رسائله من خادم البريد، ولا يمكن التراجع عن ذلك.",
     "Type the address exactly as it is written to confirm.": "اكتب العنوان كما هو مكتوب تمامًا للتأكيد.",
+    "Signature delivered to Roundcube": "وصل التوقيع إلى Roundcube",
     "Recent server requests": "آخر الطلبات إلى الخادم",
     "The mail server did it.": "نفّذ خادم البريد الطلب.",
     "This mail server does not support this action yet.": "لا يدعم خادم البريد هذا الإجراء بعد.",

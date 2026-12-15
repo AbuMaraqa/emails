@@ -34,10 +34,18 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // The API answers JSON even when the caller does not ask for it.
+        $exceptions->shouldRenderJsonWhen(fn (\Illuminate\Http\Request $request, \Throwable $e) => $request->is('api/*') || $request->expectsJson());
+
         // HTML requests: errors render inside the app, in the current language, with no stack
         // trace outside debug mode. 422 and redirects keep their normal handling.
         $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
             $status = $response->getStatusCode();
+
+            // Another program reads it: never a trace or a query, not even in debug mode.
+            if ($request->is('api/*') && $status === 500) {
+                return response()->json(['message' => 'Server Error'], 500);
+            }
 
             if ($request->expectsJson() || $request->is('api/*', 'media/signature/*') || ! in_array($status, [403, 404, 419, 429, 500, 503], true)
                 || (config('app.debug') && $status === 500)) {

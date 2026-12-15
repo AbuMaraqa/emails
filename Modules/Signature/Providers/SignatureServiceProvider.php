@@ -10,7 +10,9 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Modules\Signature\Console\RenderSignaturesCommand;
+use Modules\Signature\Console\RoundcubeSecretCommand;
 use Modules\Signature\Entities\Template;
+use Modules\Signature\Http\Requests\RoundcubeIdentityRequest;
 use Modules\Signature\Policies\TemplatePolicy;
 use Modules\Signature\Support\PendingSignatures;
 use Nwidart\Modules\Traits\PathNamespace;
@@ -42,6 +44,11 @@ class SignatureServiceProvider extends ServiceProvider
         // Every change in the designer asks for a new drawing.
         RateLimiter::for('signature-preview', fn (Request $request) => Limit::perMinute(240)->by('signature-preview|'.$request->user()?->getAuthIdentifier()));
 
+        // The Roundcube plugin: every mailbox comes from the same address.
+        $tooMany = fn (Request $request, array $headers) => response()->json(['message' => 'Too Many Requests'], 429, $headers);
+        RateLimiter::for('roundcube-address', fn (Request $request) => Limit::perMinute(300)->by('roundcube-address|'.$request->ip())->response($tooMany));
+        RateLimiter::for('roundcube-mailbox', fn (Request $request) => Limit::perMinute(20)->by('roundcube-mailbox|'.RoundcubeIdentityRequest::mailboxOf($request))->response($tooMany));
+
         Gate::policy(Template::class, TemplatePolicy::class);
     }
 
@@ -65,6 +72,7 @@ class SignatureServiceProvider extends ServiceProvider
     {
         $this->commands([
             RenderSignaturesCommand::class,
+            RoundcubeSecretCommand::class,
         ]);
     }
 

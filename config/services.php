@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // The Roundcube plugin (docs/roundcube-api.md). No secret: the endpoint does not exist. The
+    // addresses, separated by commas, are the ones Roundcube calls from; empty allows nobody.
+    'roundcube' => [
+        'secret' => env('ROUNDCUBE_SECRET'),
+        'allowed_ips' => env('ROUNDCUBE_ALLOWED_IPS'),
+    ],
+
 ];

@@ -67,6 +67,7 @@ templates, designer, stored signatures, copying. Next: phase 7, the Roundcube pl
 - Employee profile requests: an employee edits only `Employee::SELF_EDITABLE` at `/me`; the company setting decides
   whether it waits as a `ProfileRequest` (one pending per employee, approve/reject on the model) or applies at once.
 - Signatures: the designer publishes what its preview shows (`templates.publish` takes the whole form); every page shows them through `AccountSignatures::of()` + `SignatureCard.vue`.
+- Roundcube pulls from `POST /api/v1/roundcube/identity` (contract and worked example: `docs/roundcube-api.md`, checked by `RoundcubeIdentityTest`); its only sign-in is `VerifyRoundcubeSignature`, and every refusal there is written, never thrown.
 - Signature HTML is shown only in `SignatureFrame.vue` (empty `sandbox`) and copied only by `lib/copyHtml.ts`.
 - Never run `migrate:fresh` or `--env=testing` on the dev database (there is no `.env.testing`): `php artisan
   migrate`, then `php artisan db:seed` (additive) for new permissions.

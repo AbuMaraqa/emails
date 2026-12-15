@@ -11,7 +11,7 @@ use Modules\Mail\Enums\SyncStatus;
 use Modules\Mail\Support\ProviderResult;
 
 /**
- * One call to the mail server and what it answered. Its company is the account's (none for a
+ * One call to the mail server and what it answered, or one delivery to Roundcube. Its company is the account's (none for a
  * server-wide run): it is read through its account, never on its own. The context never holds a
  * password or any other secret.
  */
@@ -65,15 +65,16 @@ class SyncLog extends Model
     }
 
     /**
-     * Writes what the server answered to an operation on $account, sent by $user.
+     * Writes what the server answered to an operation on $account, sent by $user (nobody when
+     * Roundcube asked).
      */
-    public static function record(Account $account, string $operation, ProviderResult $result, ?User $user): self
+    public static function record(Account $account, string $operation, ProviderResult $result, ?User $user, SyncDirection $direction = SyncDirection::FASTPANEL_PUSH): self
     {
         return static::create([
             'company_id' => $account->company_id,
             'server_connection_id' => $account->domain?->server_connection_id,
             'account_id' => $account->id,
-            'direction' => SyncDirection::FASTPANEL_PUSH,
+            'direction' => $direction,
             'operation' => $operation,
             'status' => match (true) {
                 $result->isSuccess() => SyncStatus::SUCCESS,

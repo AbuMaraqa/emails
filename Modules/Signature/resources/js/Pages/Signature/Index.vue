@@ -27,9 +27,11 @@ interface Row extends AccountSignature {
     id: number;
     employee: string | null;
     company: string | null;
+    /** When Roundcube got the signature as it is now; null while it has not. */
+    delivered_at: string | null;
 }
 
-const props = defineProps<{ table: TablePayload<Row>; domainOptions: Option[]; companyOptions: Option[]; allCompanies: boolean }>();
+const props = defineProps<{ table: TablePayload<Row>; domainOptions: Option[]; companyOptions: Option[]; allCompanies: boolean; roundcube: boolean }>();
 
 const columns = computed<TableColumn[]>(() => [
     { key: 'employee', label: t('Employee') },
@@ -80,6 +82,10 @@ const isOpen = computed({
                 <Button size="sm" @click="shownId = row.id"><Eye />{{ t('View') }}</Button>
                 <Badge v-for="signature in row.signatures.length > 1 ? row.signatures : []" :key="signature.locale">{{ signature.native }}</Badge>
             </div>
+            <p v-if="roundcube && row.signatures.length" class="mt-1.5 text-xs text-muted">
+                <template v-if="row.delivered_at">{{ t('Reached their mail') }} <span class="tabular" dir="ltr">{{ row.delivered_at }}</span></template>
+                <template v-else>{{ t('Has not reached it yet') }}</template>
+            </p>
             <SignatureReason v-if="row.reason" :class="{ 'mt-2': row.signatures.length }" :reason="row.reason" size="sm" />
         </template>
     </DataTable>

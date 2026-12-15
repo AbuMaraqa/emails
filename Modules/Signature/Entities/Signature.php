@@ -9,8 +9,9 @@ use Modules\Mail\Entities\Account;
 
 /**
  * The finished signature of one mail account in one language: what is copied, and what Roundcube
- * reads (`hash` tells it whether anything changed). Written by the RenderSignatures job only. Its
- * company is the account's: it is only ever reached through the account.
+ * reads (`hash` tells it whether anything changed). Written by the RenderSignatures job only, but
+ * for what Roundcube was given last (`roundcube_hash`) and when: RoundcubeIdentityService writes
+ * those. Its company is the account's: it is only ever reached through the account.
  */
 class Signature extends Model
 {
@@ -33,6 +34,7 @@ class Signature extends Model
         'html',
         'hash',
         'rendered_at',
+        'roundcube_hash',
         'roundcube_synced_at',
     ];
 
@@ -40,6 +42,14 @@ class Signature extends Model
         'rendered_at' => 'datetime',
         'roundcube_synced_at' => 'datetime',
     ];
+
+    /**
+     * Whether Roundcube was given the signature as it is now.
+     */
+    public function isDelivered(): bool
+    {
+        return $this->roundcube_hash === $this->hash;
+    }
 
     public function account(): BelongsTo
     {

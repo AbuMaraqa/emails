@@ -47,11 +47,12 @@ final class ActivityLogRows
     ];
 
     /**
-     * Entries about no model (settings are not one): log name => [label text, the permission that
+     * Entries about no model (settings are not one, nor is a refused request): log name => [label text, the permission that
      * shows it].
      */
     private const LOG_NAMES = [
         'Setting' => ['Settings', 'Setting View List'],
+        'Roundcube' => ['Roundcube connection', 'Setting View List'],
     ];
 
     private const EVENTS = [
@@ -73,6 +74,11 @@ final class ActivityLogRows
         'invited' => 'Invited to the employee area',
         'published' => 'Published',
         'rolled-back' => 'Older version published again',
+        'roundcube-refused-address' => 'Roundcube request refused: address not allowed',
+        'roundcube-refused-headers' => 'Roundcube request refused: incomplete',
+        'roundcube-refused-time' => 'Roundcube request refused: the clocks differ',
+        'roundcube-refused-signature' => 'Roundcube request refused: wrong secret or changed request',
+        'roundcube-refused-repeated' => 'Roundcube request refused: sent before',
     ];
 
     /**
@@ -168,7 +174,7 @@ final class ActivityLogRows
     {
         $subject = collect(self::SUBJECTS)->first(fn (array $subject, string $type) => class_basename($type) === $name);
 
-        return __($subject[0] ?? $name);
+        return __($subject[0] ?? self::LOG_NAMES[$name][0] ?? $name);
     }
 
     public static function subjectLabel(?string $type, ?string $logName = null): string
