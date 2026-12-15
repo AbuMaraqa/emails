@@ -116,6 +116,7 @@
     "This employee already has an account with :email.": "لهذا الموظف حساب بالبريد :email.",
     "This e-mail belongs to an admin account. Use the employee's own e-mail.": "هذا البريد لحساب من حسابات الإدارة. استخدم بريد الموظف الخاص.",
     "This e-mail is already used by another employee.": "هذا البريد مستخدم لموظف آخر.",
+    "This e-mail belongs to a deleted employee. Restore them from the employees list, or use another e-mail.": "هذا البريد يخص موظفًا محذوفًا. استعده من قائمة الموظفين، أو استخدم بريدًا آخر.",
     "This employee is not active. Set their status to active first.": "هذا الموظف غير نشط. غيّر حالته إلى نشط أولًا.",
     "This e-mail cannot be used for this employee. Use another one.": "لا يمكن استخدام هذا البريد لهذا الموظف. استخدم بريدًا آخر.",
     "This account is inactive. Activate it from the Users page, then send the invitation.": "هذا الحساب غير نشط. فعّله من صفحة المستخدمين، ثم أرسل الدعوة.",

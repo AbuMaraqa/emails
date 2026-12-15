@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -376,7 +377,7 @@ class Employee extends Model implements TranslatableContract, HasMedia
             throw ValidationException::withMessages(['email' => __('This employee is not active. Set their status to active first.')]);
         }
 
-        $user = DB::transaction(function () use ($email): User {
+        $link = function () use ($email): User {
             $user = User::query()->where('email', $email)->first();
             $linked = $this->user_id === null ? null : User::query()->find($this->user_id);
 
@@ -388,8 +389,12 @@ class Employee extends Model implements TranslatableContract, HasMedia
                 $this->ensureInvitable($user);
             }
 
-            if ($user && static::withoutCompanyScope()->where('user_id', $user->id)->whereKeyNot($this->id)->exists()) {
-                throw ValidationException::withMessages(['email' => __('This e-mail is already used by another employee.')]);
+            $other = $user === null ? null : static::withoutCompanyScope()->withTrashed()->where('user_id', $user->id)->whereKeyNot($this->id)->first();
+
+            if ($other !== null) {
+                throw ValidationException::withMessages(['email' => $other->trashed() && $other->company_id === $this->company_id
+                    ? __('This e-mail belongs to a deleted employee. Restore them from the employees list, or use another e-mail.')
+                    : __('This e-mail is already used by another employee.')]);
             }
 
             if ($user === null) {
@@ -419,7 +424,14 @@ class Employee extends Model implements TranslatableContract, HasMedia
                 ->log('This account was invited to the employee area');
 
             return $user;
-        });
+        };
+
+        try {
+            $user = DB::transaction($link);
+        } catch (UniqueConstraintViolationException) {
+            // طلب آخر استخدم البريد نفسه بين الفحص والحفظ
+            throw ValidationException::withMessages(['email' => __('This e-mail is already used by another employee.')]);
+        }
 
         $user->notify((new EmployeeInvitation($this, Password::broker('invitations')->createToken($user)))->locale($user->locale));
 

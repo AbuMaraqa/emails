@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Employee;
 
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -161,6 +162,39 @@ class EmployeeAreaTest extends DatabaseTestCase
         $this->assertSame([], $noRole->fresh()->getRoleNames()->all());
 
         Notification::assertNothingSent();
+    }
+
+    /**
+     * One sign-in, one employee: the database says so too, a deleted employee's link included.
+     */
+    public function test_a_sign_in_belongs_to_one_employee_only(): void
+    {
+        Notification::fake();
+
+        $company = $this->makeCompany('Mazaya');
+        $admin = $this->companyAdmin($company);
+        [$deleted, $user] = $this->linkedEmployee($company, 'Deleted');
+        $deleted->delete();
+        $employee = $this->makeEmployee($company, 'Shadi');
+
+        $this->actingAs($admin)
+            ->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => $user->email])
+            ->assertSessionHasErrors(['email' => __('This e-mail belongs to a deleted employee. Restore them from the employees list, or use another e-mail.')]);
+        $this->assertNull($employee->fresh()->user_id);
+
+        // Another request links the account between the check and the save: a message, not a 500.
+        $other = $this->makeEmployee($company, 'Other');
+        $loose = $this->employeeAccount('loose@mazaya.ps', $company);
+        Employee::updating(fn () => DB::table($other->getTable())->where('id', $other->id)->update(['user_id' => $loose->id]));
+
+        $this->actingAs($admin)
+            ->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => 'loose@mazaya.ps'])
+            ->assertSessionHasErrors(['email' => __('This e-mail is already used by another employee.')]);
+        $this->assertNull($employee->fresh()->user_id);
+        Notification::assertNothingSent();
+
+        $this->expectException(UniqueConstraintViolationException::class);
+        DB::table($other->getTable())->whereIn('id', [$other->id, $employee->id])->update(['user_id' => $loose->id]);
     }
 
     public function test_employee_lands_on_me_after_login(): void
