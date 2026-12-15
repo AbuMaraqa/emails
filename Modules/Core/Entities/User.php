@@ -51,11 +51,11 @@ class User extends Authenticatable implements HasMedia
     ];
 
     /**
-     * companyIds(), read once per request (the model lives for one request).
+     * The account's companies, read once per request (the model lives for one request): id => active.
      *
-     * @var list<int>|null
+     * @var array<int, bool>|null
      */
-    protected ?array $companyIdsCache = null;
+    protected ?array $membershipsCache = null;
 
     /**
      * The attributes that should be hidden for serialization.
@@ -116,27 +116,65 @@ class User extends Authenticatable implements HasMedia
     }
 
     /**
-     * The ids of companies(), read once per request.
+     * The employee behind this sign-in when their company is suspended: employee() does not reach
+     * them then. Only to say why their area is closed.
+     */
+    public function employeeOfSuspendedCompany(): ?Employee
+    {
+        $employee = $this->employee()->withoutGlobalScope('company')->first();
+
+        return $employee !== null && Company::withoutGlobalScope('allowed')->find($employee->company_id)?->isActive() === false ? $employee : null;
+    }
+
+    /**
+     * The ids of companies(): every membership, suspended companies included. What the account may
+     * open is activeCompanyIds().
      *
      * @return list<int>
      */
     public function companyIds(): array
     {
-        // بلا نطاق Company: هذا النطاق نفسه يقرأ companyIds()
-        return $this->companyIdsCache ??= $this->companies()
+        return array_keys($this->memberships());
+    }
+
+    /**
+     * The companies this account may open now: a deactivated or archived one is out of reach until
+     * it is active again.
+     *
+     * @return list<int>
+     */
+    public function activeCompanyIds(): array
+    {
+        return array_keys(array_filter($this->memberships()));
+    }
+
+    /**
+     * Whether every company of this account is suspended: it has nowhere to work.
+     */
+    public function isSuspendedWithItsCompanies(): bool
+    {
+        return ! $this->isSuperAdmin() && $this->companyIds() !== [] && $this->activeCompanyIds() === [];
+    }
+
+    /**
+     * @return array<int, bool> company id => active
+     */
+    private function memberships(): array
+    {
+        // بلا نطاق Company: هذا النطاق نفسه يقرأ activeCompanyIds()
+        return $this->membershipsCache ??= $this->companies()
             ->withoutGlobalScope('allowed')
-            ->pluck(config('company.table_prefix') . 'companies.id')
-            ->map(fn ($id) => (int) $id)
-            ->values()
+            ->get()
+            ->mapWithKeys(fn (Company $company) => [$company->id => $company->isActive()])
             ->all();
     }
 
     /**
-     * After the account's companies change, companyIds() reads them again.
+     * After the account's companies change, they are read again.
      */
     public function forgetCompanyIds(): void
     {
-        $this->companyIdsCache = null;
+        $this->membershipsCache = null;
     }
 
     /**
@@ -152,7 +190,7 @@ class User extends Authenticatable implements HasMedia
         return $query->where(fn (Builder $query) => $query
             ->whereKey($actor->id)
             ->orWhere(fn (Builder $query) => $query
-                ->whereHas('companies', fn (Builder $query) => $query->whereIn($query->qualifyColumn('id'), $actor->companyIds()))
+                ->whereHas('companies', fn (Builder $query) => $query->whereIn($query->qualifyColumn('id'), $actor->activeCompanyIds()))
                 ->withoutRole(UserRole::SUPER_ADMIN->value)));
     }
 
@@ -162,13 +200,13 @@ class User extends Authenticatable implements HasMedia
             return true;
         }
 
-        return ! $this->isSuperAdmin() && array_intersect($this->companyIds(), $actor->companyIds()) !== [];
+        return ! $this->isSuperAdmin() && array_intersect($this->companyIds(), $actor->activeCompanyIds()) !== [];
     }
 
     /**
      * Whether this account also belongs to a company $actor does not reach: what $actor changes on
-     * it (password, e-mail, role...) would open that company too. Every membership counts, and
-     * nobody is told which company it is.
+     * it (password, e-mail, role...) would open that company too. Every membership counts, suspended
+     * companies included, and nobody is told which company it is.
      */
     public function belongsOutsideReachOf(User $actor): bool
     {

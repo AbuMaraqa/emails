@@ -40,7 +40,8 @@
     "Deactivate": "إيقاف",
     "Archive": "أرشفة",
     "Archive :name?": "أرشفة :name؟",
-    "An archived company stays in the list and can be activated again.": "تبقى الشركة المؤرشفة في القائمة ويمكن تفعيلها مرة أخرى.",
+    "Deactivate :name?": "إيقاف :name؟",
+    "Its people cannot open it until you activate it again. Nothing is deleted.": "لن يتمكن موظفوها ومديروها من الدخول إليها حتى تفعّلها من جديد، ولا يُحذف شيء.",
     "This company still has domains.": "لا يمكن حذف الشركة ما دامت لها نطاقات. انقل نطاقاتها أو احذفها أولًا.",
     "The company leaves the lists. Its data stays in the database.": "ستختفي الشركة من القوائم، وتبقى بياناتها محفوظة في قاعدة البيانات."
 }

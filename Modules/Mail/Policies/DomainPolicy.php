@@ -14,7 +14,7 @@ class DomainPolicy
 {
     public function view(User $actor, Domain $domain): bool
     {
-        return $actor->isSuperAdmin() || in_array($domain->company_id, $actor->companyIds(), true);
+        return $actor->isSuperAdmin() || in_array($domain->company_id, $actor->activeCompanyIds(), true);
     }
 
     public function create(User $actor): bool

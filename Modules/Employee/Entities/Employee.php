@@ -377,6 +377,10 @@ class Employee extends Model implements TranslatableContract, HasMedia
             throw ValidationException::withMessages(['email' => __('This employee is not active. Set their status to active first.')]);
         }
 
+        if (! $this->company?->isActive()) {
+            throw ValidationException::withMessages(['email' => __('The company of this employee is suspended. Activate it first.')]);
+        }
+
         $link = function () use ($email): User {
             $user = User::query()->where('email', $email)->first();
             $linked = $this->user_id === null ? null : User::query()->find($this->user_id);

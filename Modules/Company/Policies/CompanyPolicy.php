@@ -19,7 +19,7 @@ class CompanyPolicy
 
     public function update(User $actor, Company $company): bool
     {
-        return $actor->isSuperAdmin() || in_array($company->id, $actor->companyIds(), true);
+        return $actor->isSuperAdmin() || in_array($company->id, $actor->activeCompanyIds(), true);
     }
 
     /**

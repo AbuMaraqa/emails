@@ -86,7 +86,9 @@ class Company extends Model implements TranslatableContract, HasMedia
     }
 
     /**
-     * Anyone but a Super Admin reaches only their own companies: another company's id is a 404.
+     * Anyone but a Super Admin reaches only their own active companies: another company's id, or a
+     * suspended one's, is a 404. A company that stops being active signs out the people who have no
+     * other active company; nothing else about them changes.
      */
     protected static function booted(): void
     {
@@ -94,7 +96,15 @@ class Company extends Model implements TranslatableContract, HasMedia
             $user = auth()->user();
 
             if ($user instanceof User && ! $user->isSuperAdmin()) {
-                $query->whereIn($query->qualifyColumn('id'), $user->companyIds());
+                $query->whereIn($query->qualifyColumn('id'), $user->activeCompanyIds());
+            }
+        });
+
+        static::updated(function (Company $company): void {
+            if ($company->wasChanged('status') && ! $company->isActive()) {
+                $company->users()->get()
+                    ->filter(fn (User $user) => $user->isSuspendedWithItsCompanies())
+                    ->each(fn (User $user) => $user->endSessions());
             }
         });
     }

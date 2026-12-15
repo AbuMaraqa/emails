@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Exceptions\CompanySuspendedException;
 use Closure;
 use Illuminate\Http\Request;
 use Modules\Company\Entities\Company;
@@ -11,7 +12,8 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Keeps the session's current company valid on every admin request. Anyone but a Super Admin
  * always works in one of their own companies (the only one, or the first when the session holds
- * another); a Super Admin may have none ("All companies") or any company that exists.
+ * another, or one suspended since); a Super Admin may have none ("All companies") or any company
+ * that exists. Someone whose companies are all suspended gets a 403 that says so.
  */
 class SetCurrentCompany
 {
@@ -32,6 +34,10 @@ class SetCurrentCompany
 
             if ($id !== $current->id()) {
                 $current->set($id);
+            }
+
+            if ($user->isSuspendedWithItsCompanies()) {
+                throw new CompanySuspendedException;
             }
         }
 

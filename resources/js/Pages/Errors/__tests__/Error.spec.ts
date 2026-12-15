@@ -29,6 +29,12 @@ describe('Error page', () => {
         expect(router.post).toHaveBeenCalledWith('http://localhost/logout');
     });
 
+    it('shows why when the server says so', () => {
+        props.auth = { user: { id: 7, name: 'Employee' } };
+
+        expect(mount(ErrorPage, { props: { status: 403, message: 'Your company is suspended.' } }).text()).toContain('Your company is suspended.');
+    });
+
     it('offers no sign out to a guest', () => {
         props.auth = { user: null };
 

@@ -13,6 +13,6 @@ class ProfileRequestPolicy
 {
     public function review(User $actor, ProfileRequest $profileRequest): bool
     {
-        return $actor->isSuperAdmin() || in_array($profileRequest->company_id, $actor->companyIds(), true);
+        return $actor->isSuperAdmin() || in_array($profileRequest->company_id, $actor->activeCompanyIds(), true);
     }
 }

@@ -68,8 +68,14 @@ function setStatus(row: Row, status: number): void {
 }
 
 async function archive(row: Row): Promise<void> {
-    if (await confirm({ title: t('Archive :name?', { name: row.name }), description: t('An archived company stays in the list and can be activated again.') })) {
+    if (await confirm({ title: t('Archive :name?', { name: row.name }), description: t('Its people cannot open it until you activate it again. Nothing is deleted.') })) {
         setStatus(row, ARCHIVED);
+    }
+}
+
+async function deactivate(row: Row): Promise<void> {
+    if (await confirm({ title: t('Deactivate :name?', { name: row.name }), description: t('Its people cannot open it until you activate it again. Nothing is deleted.') })) {
+        setStatus(row, INACTIVE);
     }
 }
 
@@ -112,7 +118,7 @@ async function remove(row: Row): Promise<void> {
                 <DropdownItem v-if="can('Company Update') && row.can_update" :href="route('companies.edit', row.id)"><Pencil />{{ t('Edit') }}</DropdownItem>
                 <template v-if="can('Company Update') && row.can_change_status">
                     <DropdownItem v-if="row.status !== ACTIVE" @select="setStatus(row, ACTIVE)"><CircleCheck />{{ t('Activate') }}</DropdownItem>
-                    <DropdownItem v-if="row.status === ACTIVE" @select="setStatus(row, INACTIVE)"><MinusSmall />{{ t('Deactivate') }}</DropdownItem>
+                    <DropdownItem v-if="row.status === ACTIVE" @select="deactivate(row)"><MinusSmall />{{ t('Deactivate') }}</DropdownItem>
                     <DropdownItem v-if="row.status !== ARCHIVED" @select="archive(row)"><Inbox />{{ t('Archive') }}</DropdownItem>
                 </template>
                 <DropdownSeparator v-if="can('Company Delete') && row.can_delete" />

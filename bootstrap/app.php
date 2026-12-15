@@ -37,7 +37,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 return $response;
             }
 
-            return \Inertia\Inertia::render('Errors/Error', ['status' => $status, 'home' => url('/')])
+            return \Inertia\Inertia::render('Errors/Error', [
+                'status' => $status,
+                'home' => url('/'),
+                // Only our own plain explanation: any other exception's message stays on the server.
+                'message' => $e instanceof \App\Exceptions\CompanySuspendedException ? $e->getMessage() : null,
+            ])
                 ->toResponse($request)
                 ->setStatusCode($status);
         });

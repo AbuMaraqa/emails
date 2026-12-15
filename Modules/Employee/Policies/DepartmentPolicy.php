@@ -14,7 +14,7 @@ class DepartmentPolicy
 {
     public function view(User $actor, Department $department): bool
     {
-        return $actor->isSuperAdmin() || in_array($department->company_id, $actor->companyIds(), true);
+        return $actor->isSuperAdmin() || in_array($department->company_id, $actor->activeCompanyIds(), true);
     }
 
     public function create(User $actor): bool

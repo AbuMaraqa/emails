@@ -14,7 +14,7 @@ class EmployeePolicy
 {
     public function view(User $actor, Employee $employee): bool
     {
-        return $actor->isSuperAdmin() || in_array($employee->company_id, $actor->companyIds(), true);
+        return $actor->isSuperAdmin() || in_array($employee->company_id, $actor->activeCompanyIds(), true);
     }
 
     public function create(User $actor): bool

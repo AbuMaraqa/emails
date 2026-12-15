@@ -42,13 +42,14 @@ class CurrentCompany
     }
 
     /**
-     * The companies the user may work in: null for a Super Admin (all of them).
+     * The companies the user may work in: null for a Super Admin (all of them), the active ones of
+     * their own for anyone else.
      *
      * @return list<int>|null
      */
     public function allowedIds(User $user): ?array
     {
-        return $user->isSuperAdmin() ? null : $user->companyIds();
+        return $user->isSuperAdmin() ? null : $user->activeCompanyIds();
     }
 
     /**

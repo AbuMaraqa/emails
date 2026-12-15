@@ -14,7 +14,7 @@ class AccountPolicy
 {
     public function view(User $actor, Account $account): bool
     {
-        return $actor->isSuperAdmin() || in_array($account->company_id, $actor->companyIds(), true);
+        return $actor->isSuperAdmin() || in_array($account->company_id, $actor->activeCompanyIds(), true);
     }
 
     public function create(User $actor): bool

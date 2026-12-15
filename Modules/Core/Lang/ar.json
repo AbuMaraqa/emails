@@ -145,6 +145,7 @@
 
     "Choose a company first.": "اختر شركة أولًا.",
     "You cannot add records to this company.": "لا يمكنك الإضافة إلى هذه الشركة.",
+    "Your company is suspended, so its pages cannot be opened. Contact the platform administrator.": "شركتك موقوفة حاليًا، فلا يمكن فتح صفحاتها. تواصل مع إدارة المنصة.",
     "The current company changed since you opened this page. Reload the page and try again.": "تغيّرت الشركة الحالية بعد فتح هذه الصفحة. أعد تحميل الصفحة ثم حاول مرة أخرى.",
 
     "Records": "السجلات",
