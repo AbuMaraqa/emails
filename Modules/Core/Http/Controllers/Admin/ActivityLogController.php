@@ -11,6 +11,7 @@ use Modules\Core\Entities\User;
 use Modules\Core\Support\ActivityLogRows;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
+use Modules\Core\Support\CurrentCompany;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\QueryBuilder\AllowedFilter;
 
@@ -29,7 +30,10 @@ class ActivityLogController extends Controller
         $types = ActivityLogRows::visibleTypes($request->user());
         $logNames = ActivityLogRows::visibleLogNames($request->user());
         $visibleUsers = User::query()->visibleTo($request->user())->select('id');
-        $visible = fn () => Activity::query()->where(function (Builder $query) use ($types, $logNames, $visibleUsers): void {
+        $allowed = app(CurrentCompany::class)->allowedIds($request->user());
+        $visible = fn () => Activity::query()
+            ->when($allowed !== null, fn (Builder $query) => $this->withoutHiddenCompanyChanges($query, $allowed))
+            ->where(function (Builder $query) use ($types, $logNames, $visibleUsers): void {
             foreach ($types as $type) {
                 $query->orWhere(fn (Builder $query) => $query
                     ->where('subject_type', $type)
@@ -38,6 +42,8 @@ class ActivityLogController extends Controller
 
             $query->orWhere(fn (Builder $query) => $query->whereNull('subject_type')->whereIn('log_name', $logNames));
         });
+
+        $companyNames = ActivityLogRows::companyNames();
 
         $causerIds = $visible()
             ->where('causer_type', (new User)->getMorphClass())
@@ -59,11 +65,31 @@ class ActivityLogController extends Controller
                     ...AdminFilter::dateRange('date', 'created_at'),
                 )
                 ->sorts('id', 'created_at')
-                ->rows(fn (Activity $activity) => ActivityLogRows::row($activity)),
+                ->rows(fn (Activity $activity) => ActivityLogRows::row($activity, $companyNames)),
             'logNames' => ActivityLogRows::logNameOptions($visible()->distinct()->orderBy('log_name')->pluck('log_name')),
             'causers' => User::query()->whereKey($causerIds)->orderBy('name')->get(['id', 'name'])
                 ->map(fn (User $user) => ['value' => $user->id, 'label' => $user->name])
                 ->values(),
         ]);
+    }
+
+    /**
+     * Leaves out a change of an account's companies that gave or took none of $allowed: the entry
+     * alone would tell that the account works somewhere else too.
+     *
+     * @param  list<int>  $allowed
+     */
+    private function withoutHiddenCompanyChanges(Builder $query, array $allowed): Builder
+    {
+        return $query->where(function (Builder $query) use ($allowed): void {
+            $query->whereNull('event')->orWhere('event', '!=', 'companies-changed');
+
+            foreach ($allowed as $id) {
+                $query->orWhereRaw(
+                    "COALESCE(JSON_CONTAINS(attribute_changes, ?, '$.attributes.companies'), 0) <> COALESCE(JSON_CONTAINS(attribute_changes, ?, '$.old.companies'), 0)",
+                    [(string) $id, (string) $id],
+                );
+            }
+        });
     }
 }

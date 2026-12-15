@@ -4,6 +4,7 @@ namespace Modules\Core\Support;
 
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Support\Str;
+use Modules\Company\Entities\Company;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -15,6 +16,7 @@ use Spatie\Activitylog\Models\Activity;
  * - Only `attribute_changes` reaches the page, never `properties`. A value whose name holds
  *   password, token, secret, recovery, api key, private key, credential or pin is masked at any
  *   depth (a JSON string is decoded first) before it leaves the server.
+ * - Companies show by name, and only those the viewer reaches: no id or count of another.
  */
 final class ActivityLogRows
 {
@@ -105,9 +107,23 @@ final class ActivityLogRows
     }
 
     /**
+     * The companies an entry may name to the signed-in user, deleted ones too for a Super Admin
+     * (Company's own scope keeps anyone else to theirs).
+     *
+     * @return array<int, string> id => name
+     */
+    public static function companyNames(): array
+    {
+        return Company::query()->withTrashed()->with('translations')->orderBy('id')->get()
+            ->mapWithKeys(fn (Company $company) => [$company->id => (string) $company->name])
+            ->all();
+    }
+
+    /**
+     * @param  array<int, string>  $companyNames  companyNames()
      * @return array<string, mixed>
      */
-    public static function row(Activity $activity): array
+    public static function row(Activity $activity, array $companyNames): array
     {
         $event = (string) $activity->event;
 
@@ -120,16 +136,17 @@ final class ActivityLogRows
             'subject_id' => $activity->subject_id,
             'causer' => $activity->causer?->getAttribute('name'),
             'created_at' => $activity->created_at?->format('Y-m-d H:i'),
-            'changes' => self::changes($activity),
+            'changes' => self::changes($activity, $companyNames),
         ];
     }
 
     /**
      * Every attribute in the entry, its old and new value as text (null when absent).
      *
+     * @param  array<int, string>  $companyNames  companyNames()
      * @return list<array{key: string, old: ?string, new: ?string}>
      */
-    public static function changes(Activity $activity): array
+    public static function changes(Activity $activity, array $companyNames): array
     {
         $new = (array) ($activity->attribute_changes?->get('attributes') ?? []);
         $old = (array) ($activity->attribute_changes?->get('old') ?? []);
@@ -137,6 +154,16 @@ final class ActivityLogRows
 
         foreach (array_unique([...array_keys($new), ...array_keys($old)]) as $key) {
             $secret = preg_match(self::SECRET, (string) $key) === 1;
+
+            if (in_array($key, ['companies', 'company_id'], true)) {
+                $rows[] = [
+                    'key' => (string) $key,
+                    'old' => self::companies($old[$key] ?? null, $companyNames),
+                    'new' => self::companies($new[$key] ?? null, $companyNames),
+                ];
+
+                continue;
+            }
 
             $rows[] = [
                 'key' => (string) $key,
@@ -146,6 +173,18 @@ final class ActivityLogRows
         }
 
         return $rows;
+    }
+
+    /**
+     * One company id or a list of them as names, leaving out the ones the viewer does not reach.
+     *
+     * @param  array<int, string>  $names
+     */
+    private static function companies(mixed $ids, array $names): ?string
+    {
+        $known = array_intersect_key($names, array_flip(array_map('intval', array_filter((array) $ids, 'is_numeric'))));
+
+        return $known === [] ? null : implode(app()->getLocale() === 'ar' ? '، ' : ', ', $known);
     }
 
     private static function text(mixed $value): ?string

@@ -8,6 +8,7 @@ use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
+use Spatie\Activitylog\Models\Activity;
 use Tests\DatabaseTestCase;
 
 /**
@@ -330,6 +331,40 @@ class UserCompaniesTest extends DatabaseTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('table.data', fn ($rows) => collect($rows)->contains('subject_id', $colleague->id)
                 && ! collect($rows)->contains('subject_id', $stranger->id)));
+    }
+
+    /**
+     * Companies show by name, and only those the viewer reaches: a change that touched only others
+     * is not in their log at all.
+     */
+    public function test_activity_log_names_only_companies_the_viewer_reaches(): void
+    {
+        $own = $this->company('own');
+        $foreign = $this->company('foreign');
+        $admin = $this->companyAdmin($own);
+        $user = $this->userIn(UserRole::IT_ADMIN, $own);
+
+        $this->actingAs($this->superAdmin());
+        $user->syncCompanies([$own->id, $foreign->id]);
+        $hidden = Activity::query()->where('event', 'companies-changed')->latest('id')->value('id');
+        $user->syncCompanies([$foreign->id]);
+        $user->syncCompanies([$own->id, $foreign->id]);
+
+        $entries = fn ($rows) => collect($rows)->where('event', 'companies-changed')->values();
+
+        $page = $this->actingAs($admin)
+            ->get($this->siteUrl('/en/admin/activity-log'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('table.data', fn ($rows) => $entries($rows)->pluck('changes')->all() === [
+                [['key' => 'companies', 'old' => null, 'new' => 'Own']],
+                [['key' => 'companies', 'old' => 'Own', 'new' => null]],
+            ] && ! collect($rows)->contains('id', $hidden)));
+        $this->assertStringNotContainsString('Foreign', $page->getContent());
+
+        $this->actingAs($this->superAdmin())
+            ->get($this->siteUrl('/en/admin/activity-log'))
+            ->assertInertia(fn (Assert $page) => $page->where('table.data', fn ($rows) => $entries($rows)->count() === 3
+                && $entries($rows)[2]['changes'] === [['key' => 'companies', 'old' => 'Own', 'new' => 'Own, Foreign']]));
     }
 
     public function test_non_super_admin_role_requires_a_company(): void
