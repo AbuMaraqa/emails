@@ -31,16 +31,6 @@ enum UserRole: string
     }
 
     /**
-     * The roles that may open the admin panel.
-     *
-     * @return list<string>
-     */
-    public static function staff(): array
-    {
-        return [self::SUPER_ADMIN->value, self::COMPANY_ADMIN->value, self::IT_ADMIN->value];
-    }
-
-    /**
      * The roles every platform has: they cannot be renamed or deleted.
      *
      * @return list<string>

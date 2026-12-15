@@ -24,7 +24,6 @@ class SeedersTest extends DatabaseTestCase
             Role::pluck('name')->all(),
         );
         $this->assertSame(['Super Admin', 'Company Admin', 'IT Admin', 'Employee'], UserRole::system());
-        $this->assertSame(['Super Admin', 'Company Admin', 'IT Admin'], UserRole::staff());
     }
 
     public function test_super_admin_has_every_permission(): void

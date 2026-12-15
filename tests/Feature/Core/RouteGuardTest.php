@@ -55,6 +55,25 @@ class RouteGuardTest extends DatabaseTestCase
     }
 
     /**
+     * A custom role opens the admin too: staff is anyone whose role is not Employee.
+     */
+    public function test_custom_role_opens_the_admin(): void
+    {
+        \Spatie\Permission\Models\Role::create(['name' => 'Support', 'guard_name' => 'web'])->givePermissionTo('User View List');
+        $user = User::factory()->create();
+        $user->assignRole('Support');
+
+        $this->actingAs($user)->get($this->siteUrl('/ar/admin/users'))->assertOk();
+        $this->actingAs($user)->get($this->siteUrl('/ar/admin'))->assertOk();
+        $this->assertTrue($user->isStaff());
+
+        $employee = User::factory()->create();
+        $employee->assignRole(UserRole::EMPLOYEE->value);
+        $this->assertFalse($employee->isStaff());
+        $this->assertFalse(User::factory()->create()->isStaff());
+    }
+
+    /**
      * Status is checked on every request, not only at sign-in: an account switched off loses its
      * open sessions on the next click.
      */

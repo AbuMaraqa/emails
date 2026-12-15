@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The admin panel is for staff only: Super Admin, Company Admin and IT Admin. Any other signed-in
- * user (an employee) gets 403. Guests pass: `auth` handles them.
+ * The admin panel is for staff only: anyone with a role other than Employee, custom roles included
+ * (User::isStaff). An employee, or a user with no role, gets 403. Guests pass: `auth` handles them.
  */
 class EnsureStaff
 {

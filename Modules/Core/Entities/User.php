@@ -90,9 +90,12 @@ class User extends Authenticatable implements HasMedia
         return $this->hasRole(UserRole::SUPER_ADMIN->value);
     }
 
+    /**
+     * Staff open the admin panel: anyone with a role other than Employee, custom roles included.
+     */
     public function isStaff(): bool
     {
-        return $this->hasAnyRole(UserRole::staff());
+        return $this->getRoleNames()->contains(fn (string $name) => $name !== UserRole::EMPLOYEE->value);
     }
 
     public function isActive(): bool
