@@ -2,6 +2,7 @@
 
 namespace Modules\Employee\Entities;
 
+use App\Support\Locales;
 use Astrotomic\Translatable\Contracts\Translatable as TranslatableContract;
 use Astrotomic\Translatable\Translatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,6 +24,7 @@ use Modules\Core\Services\ImageService;
 use Modules\Core\Traits\BelongsToCompany;
 use Modules\Employee\Enums\EmployeeStatus;
 use Modules\Employee\Enums\ProfileRequestStatus;
+use Modules\Employee\Notifications\EmployeeInvitation;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountType;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -359,8 +361,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
     }
 
     /**
-     * Gives the employee a sign-in to their own area (/me) and e-mails them a link to choose a
-     * password (Laravel's password-reset link). The account is found by e-mail or created: role
+     * Gives the employee a sign-in to their own area (/me) and e-mails them an invitation with a
+     * link to choose a password (EmployeeInvitation, in the account's language). The account is found by e-mail or created: role
      * Employee, active, a random password nobody knows, the employee's company. An existing account
      * is used only when it is an active employee's whose every company the inviter reaches: it is
      * never switched on, given another role or taken from another company. Inviting again sends a
@@ -396,7 +398,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
                     'email' => $email,
                     'password' => Str::password(64),
                     'status' => UserStatus::ACTIVE,
-                    'locale' => app()->getLocale(),
+                    // لغة المنصة لا لغة المدير الذي يرسل الدعوة
+                    'locale' => Locales::default(),
                 ]);
                 // يثبت امتلاكه للبريد حين يفتح رابط اختيار كلمة المرور
                 $user->forceFill(['email_verified_at' => now()])->save();
@@ -418,7 +421,7 @@ class Employee extends Model implements TranslatableContract, HasMedia
             return $user;
         });
 
-        $user->sendPasswordResetNotification(Password::broker()->createToken($user));
+        $user->notify((new EmployeeInvitation($this, Password::broker('invitations')->createToken($user)))->locale($user->locale));
 
         return $user;
     }

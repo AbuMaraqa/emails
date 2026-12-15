@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Laravel\Fortify\Contracts\ResetsUserPasswords;
 use Modules\Core\Entities\User;
@@ -28,6 +29,9 @@ class ResetUserPassword implements ResetsUserPasswords
 
         // Whoever knew the old password is signed out everywhere; the reset is audited without values.
         $user->endSessions();
+
+        // An invitation still waiting would open the account for days after this.
+        Password::broker('invitations')->deleteToken($user);
 
         activity(class_basename($user))
             ->performedOn($user)

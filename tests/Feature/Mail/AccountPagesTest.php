@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Mail;
 
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -10,6 +9,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Employee\Notifications\EmployeeInvitation;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\SyncLog;
 use Modules\Mail\Enums\AccountStatus;
@@ -85,7 +85,7 @@ class AccountPagesTest extends DatabaseTestCase
             ->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => ''])
             ->assertSessionHasNoErrors();
         $this->assertSame('shadi@mazayaco.ps', $employee->fresh()->user->email);
-        Notification::assertSentTo($employee->fresh()->user, ResetPassword::class);
+        Notification::assertSentTo($employee->fresh()->user, EmployeeInvitation::class);
 
         // Deleting removes the record only, and says so.
         $this->actingAs($admin)->delete($this->siteUrl("/ar/admin/accounts/{$account->id}"))->assertForbidden();

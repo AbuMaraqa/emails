@@ -99,6 +99,15 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+
+        // Employee invitations: the same reset form, in a table of their own so that their three
+        // days never stretch a normal reset (App\Http\Controllers\Auth\NewPasswordController).
+        'invitations' => [
+            'provider' => 'users',
+            'table' => 'employee_invitation_tokens',
+            'expire' => 60 * 24 * 3,
+            'throttle' => 60,
+        ],
     ],
 
     /*

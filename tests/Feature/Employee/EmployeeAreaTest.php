@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Employee;
 
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -14,6 +13,7 @@ use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
 use Modules\Employee\Entities\Employee;
 use Modules\Employee\Enums\EmployeeStatus;
+use Modules\Employee\Notifications\EmployeeInvitation;
 use Modules\Employee\Services\EmployeeCsvService;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\MakesEmployees;
@@ -46,7 +46,7 @@ class EmployeeAreaTest extends DatabaseTestCase
         $this->assertFalse($user->isStaff());
         $this->assertSame(UserStatus::ACTIVE, $user->status);
         $this->assertSame([$company->id], $user->companyIds());
-        Notification::assertSentTo($user, ResetPassword::class);
+        Notification::assertSentTo($user, EmployeeInvitation::class);
 
         $this->assertTrue(Activity::query()
             ->where('event', 'invited')
@@ -60,7 +60,7 @@ class EmployeeAreaTest extends DatabaseTestCase
             ->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => 'shadi@mazaya.ps'])
             ->assertSessionHasNoErrors();
         $this->assertSame(1, User::query()->where('email', 'shadi@mazaya.ps')->count());
-        Notification::assertSentToTimes($user, ResetPassword::class, 2);
+        Notification::assertSentToTimes($user, EmployeeInvitation::class, 2);
 
         // An e-mail that belongs to a staff account is refused, and nothing is linked.
         $other = $this->makeEmployee($company, 'Rami');

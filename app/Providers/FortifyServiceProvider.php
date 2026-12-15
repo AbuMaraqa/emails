@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\ResetUserPassword;
+use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Responses\LoginResponse;
 use App\Http\Responses\TwoFactorLoginResponse;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -17,6 +18,7 @@ use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\LoginResponse as LoginResponseContract;
 use Laravel\Fortify\Contracts\TwoFactorLoginResponse as TwoFactorLoginResponseContract;
 use Laravel\Fortify\Fortify;
+use Laravel\Fortify\Http\Controllers\NewPasswordController as FortifyNewPasswordController;
 use Modules\Core\Entities\User;
 
 class FortifyServiceProvider extends ServiceProvider
@@ -29,6 +31,9 @@ class FortifyServiceProvider extends ServiceProvider
         // config('fortify.home') is a static path; the admin lives under /{locale}/admin.
         $this->app->singleton(LoginResponseContract::class, LoginResponse::class);
         $this->app->singleton(TwoFactorLoginResponseContract::class, TwoFactorLoginResponse::class);
+
+        // The reset form takes employee invitations too.
+        $this->app->bind(FortifyNewPasswordController::class, NewPasswordController::class);
     }
 
     /**
