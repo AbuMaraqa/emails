@@ -40,6 +40,17 @@ scoped `exists` rules and policies (phase 2). Never rely on hiding things in the
 - Never write FastPanel, Roundcube, Exim or Dovecot files or databases.
 - Never invent FastPanel API endpoints; unsupported operations return `unsupported`.
 
+## State
+
+Phase 1 done (plan `docs/superpowers/plans/2026-12-15-phase-1-core.md`): Core module with sign-in,
+users, roles, profile + 2FA, settings, activity log. Next: phase 2, the Company module and tenant
+isolation (`company_id` global scope, scoped `exists` rules, policies, the company switcher).
+
+- Security rules already enforced by tests: only a Super Admin gives/edits Super Admin; the last active
+  Super Admin cannot be deleted, demoted or deactivated; a non-Super Admin grants only permissions they
+  hold; admin password resets end the account's sessions and are audited without values.
+- Page names are module-first: `Core/Users/Index` → `Modules/Core/resources/js/Pages/Users/Index.vue`.
+
 ## Local
 
 - Databases `maraqa_mail` and `maraqa_mail_testing` on Laragon MySQL (root, no password).
