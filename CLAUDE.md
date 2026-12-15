@@ -49,6 +49,10 @@ isolation (`company_id` global scope, scoped `exists` rules, policies, the compa
 - Security rules already enforced by tests: only a Super Admin gives/edits Super Admin; the last active
   Super Admin cannot be deleted, demoted or deactivated; a non-Super Admin grants only permissions they
   hold; admin password resets end the account's sessions and are audited without values.
+- Also enforced: one role per user, matched by its exact stored name and given only by someone holding
+  every permission in it; staff = any role but Employee; an inactive account is signed out on its next
+  admin request (`active` middleware) and deactivating or any password reset calls `User::endSessions()`;
+  role, settings and 2FA changes are audited (no secrets); `AdminSeeder` only creates a missing admin.
 - Page names are module-first: `Core/Users/Index` → `Modules/Core/resources/js/Pages/Users/Index.vue`.
 
 ## Local
