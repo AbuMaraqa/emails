@@ -199,6 +199,29 @@ class UserPagesTest extends DatabaseTestCase
             ->assertInertia(fn (Assert $page) => $page->where('user.role', UserRole::COMPANY_ADMIN->value)->missing('user.roles'));
     }
 
+    public function test_deactivating_a_user_ends_their_sessions(): void
+    {
+        $user = $this->userWithRole(UserRole::IT_ADMIN);
+        $user->forceFill(['remember_token' => 'old-remember-token'])->saveQuietly();
+        $this->openSession($user, 'their-session');
+        $other = $this->userWithRole(UserRole::IT_ADMIN);
+        $this->openSession($other, 'other-session');
+
+        $this->actingAs($this->superAdmin())
+            ->put($this->siteUrl("/ar/admin/users/{$user->id}"), [
+                'name' => $user->name,
+                'email' => $user->email,
+                'status' => UserStatus::INACTIVE->value,
+                'locale' => 'ar',
+                'role' => UserRole::IT_ADMIN->value,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
+        $this->assertDatabaseHas('sessions', ['id' => 'other-session']);
+        $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
+    }
+
     public function test_company_admin_cannot_edit_a_super_admin(): void
     {
         $companyAdmin = $this->userWithRole(UserRole::COMPANY_ADMIN);
@@ -314,6 +337,21 @@ class UserPagesTest extends DatabaseTestCase
     private function superAdmin(): User
     {
         return User::where('email', config('admin.email'))->firstOrFail();
+    }
+
+    /**
+     * A row in the database session table, as a signed-in browser leaves it.
+     */
+    private function openSession(User $user, string $id): void
+    {
+        DB::table('sessions')->insert([
+            'id' => $id,
+            'user_id' => $user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Test',
+            'payload' => base64_encode(serialize([])),
+            'last_activity' => now()->getTimestamp(),
+        ]);
     }
 
     private function userWithRole(UserRole $role): User

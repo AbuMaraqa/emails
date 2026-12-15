@@ -104,6 +104,11 @@ class UserController extends Controller
         DB::transaction(function () use ($user, $data, $role): void {
             $user->update(collect($data)->except('role')->all());
             $user->syncRoles([$role]);
+
+            // A switched-off account is signed out everywhere, "remember me" included.
+            if ($user->wasChanged('status') && ! $user->isActive()) {
+                $user->endSessions();
+            }
         });
 
         return to_route('users.index')->with('success', __('User updated successfully.'));

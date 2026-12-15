@@ -111,14 +111,30 @@ class User extends Authenticatable implements HasMedia
     }
 
     /**
+     * Signs the account out everywhere: its rows in the session table are deleted (all but
+     * $exceptSessionId, the one it is used from) and "remember me" cookies stop working.
+     */
+    public function endSessions(?string $exceptSessionId = null): void
+    {
+        DB::transaction(function () use ($exceptSessionId): void {
+            $this->forceFill(['remember_token' => Str::random(60)])->saveQuietly();
+
+            DB::table((string) config('session.table', 'sessions'))
+                ->where('user_id', $this->id)
+                ->when($exceptSessionId !== null, fn ($query) => $query->where('id', '!=', $exceptSessionId))
+                ->delete();
+        });
+    }
+
+    /**
      * A new password set by an admin. The account's open sessions and "remember me" end with it:
      * the old password opens nothing any more.
      */
     public function resetPassword(#[\SensitiveParameter] string $password): void
     {
         DB::transaction(function () use ($password): void {
-            $this->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->saveQuietly();
-            DB::table((string) config('session.table', 'sessions'))->where('user_id', $this->id)->delete();
+            $this->forceFill(['password' => $password])->saveQuietly();
+            $this->endSessions();
         });
 
         activity(class_basename($this))
@@ -135,8 +151,8 @@ class User extends Authenticatable implements HasMedia
     public function changePassword(#[\SensitiveParameter] string $password, string $currentSessionId): void
     {
         DB::transaction(function () use ($password, $currentSessionId): void {
-            $this->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->saveQuietly();
-            DB::table((string) config('session.table', 'sessions'))->where('user_id', $this->id)->where('id', '!=', $currentSessionId)->delete();
+            $this->forceFill(['password' => $password])->saveQuietly();
+            $this->endSessions($currentSessionId);
         });
 
         activity(class_basename($this))

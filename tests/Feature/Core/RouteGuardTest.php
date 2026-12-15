@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Core;
 
+use App\Http\Middleware\EnsureActiveUser;
 use App\Http\Middleware\EnsureStaff;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Routing\Route as RoutingRoute;
@@ -10,6 +11,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
+use Modules\Core\Enums\UserStatus;
 use Tests\DatabaseTestCase;
 
 /**
@@ -30,6 +32,7 @@ class RouteGuardTest extends DatabaseTestCase
 
             $this->assertContains(Authenticate::class, $middleware, "{$route->uri()} must require login.");
             $this->assertContains(EnsureStaff::class, $middleware, "{$route->uri()} must be staff only.");
+            $this->assertContains(EnsureActiveUser::class, $middleware, "{$route->uri()} must refuse inactive accounts.");
         }
 
         $this->assertSame('{locale}/admin', Route::getRoutes()->getByName('dashboard')?->uri());
@@ -49,6 +52,23 @@ class RouteGuardTest extends DatabaseTestCase
             ->get($this->siteUrl('/ar/admin'))
             ->assertForbidden()
             ->assertInertia(fn (Assert $page) => $page->component('Errors/Error')->where('status', 403));
+    }
+
+    /**
+     * Status is checked on every request, not only at sign-in: an account switched off loses its
+     * open sessions on the next click.
+     */
+    public function test_inactive_user_is_signed_out(): void
+    {
+        $user = User::factory()->create(['status' => UserStatus::INACTIVE]);
+        $user->assignRole(UserRole::COMPANY_ADMIN->value);
+
+        $this->actingAs($user)
+            ->get($this->siteUrl('/ar/admin/users'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => __('This account is disabled.')]);
+
+        $this->assertGuest();
     }
 
     public function test_url_without_locale_redirects(): void

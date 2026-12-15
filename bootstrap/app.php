@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('login'));
 
         $middleware->alias([
+            'active' => \App\Http\Middleware\EnsureActiveUser::class,
             'staff' => \App\Http\Middleware\EnsureStaff::class,
         ]);
     })
