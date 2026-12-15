@@ -23,6 +23,8 @@ class TwoFactorController extends Controller
 
         $enable($request->user());
 
+        $this->audit($request, 'two-factor-enabled', 'Two-factor setup was started');
+
         return to_route('profile.index');
     }
 
@@ -37,6 +39,8 @@ class TwoFactorController extends Controller
             throw ValidationException::withMessages(['code' => $exception->errors()['code'] ?? [__('The provided two factor authentication code was invalid.')]]);
         }
 
+        $this->audit($request, 'two-factor-confirmed', 'Two-factor authentication was turned on');
+
         return to_route('profile.index')
             ->with('success', __('Two-factor authentication is on.'))
             ->with('two_factor_show_recovery_codes', true);
@@ -47,6 +51,8 @@ class TwoFactorController extends Controller
         $this->confirmPassword($request);
 
         $disable($request->user());
+
+        $this->audit($request, 'two-factor-disabled', 'Two-factor authentication was turned off');
 
         return to_route('profile.index')->with('success', __('Two-factor authentication is off.'));
     }
@@ -59,7 +65,21 @@ class TwoFactorController extends Controller
 
         $generate($request->user());
 
+        $this->audit($request, 'recovery-codes-regenerated', 'The recovery codes were replaced');
+
         return to_route('profile.index')->with('two_factor_show_recovery_codes', true);
+    }
+
+    /**
+     * The step in the account's activity log: what happened and when, never the secret or the codes.
+     */
+    private function audit(Request $request, string $event, string $description): void
+    {
+        activity('User')
+            ->performedOn($request->user())
+            ->causedBy($request->user())
+            ->event($event)
+            ->log($description);
     }
 
     private function confirmPassword(Request $request): void

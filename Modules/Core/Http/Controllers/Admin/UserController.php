@@ -69,7 +69,7 @@ class UserController extends Controller
         DB::transaction(function () use ($data, $role): void {
             $user = User::create(collect($data)->except('role')->all());
             $user->forceFill(['email_verified_at' => now()])->save();
-            $user->syncRoles([$role]);
+            $user->setRole($role);
         });
 
         return to_route('users.index')->with('success', __('User saved successfully.'));
@@ -103,7 +103,7 @@ class UserController extends Controller
 
         DB::transaction(function () use ($user, $data, $role): void {
             $user->update(collect($data)->except('role')->all());
-            $user->syncRoles([$role]);
+            $user->setRole($role);
 
             // A switched-off account is signed out everywhere, "remember me" included.
             if ($user->wasChanged('status') && ! $user->isActive()) {

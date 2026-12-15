@@ -59,9 +59,14 @@ class RoleController extends Controller
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($data): void {
+        DB::transaction(function () use ($request, $data): void {
             $role = Role::create(['name' => $data['name'], 'guard_name' => 'web']);
             $role->syncPermissions($data['permissions'] ?? []);
+            $names = $this->permissionNames($role->load('permissions'));
+
+            $this->audit($request, $role, 'created', 'This role was created', [
+                'attributes' => ['name' => $role->name, 'permissions' => $names],
+            ], ['added' => $names, 'removed' => []]);
         });
 
         return back()->with('success', __('Role saved successfully.'));
@@ -73,15 +78,34 @@ class RoleController extends Controller
 
         $data = $request->validated();
 
-        DB::transaction(function () use ($role, $data): void {
+        DB::transaction(function () use ($request, $role, $data): void {
+            $oldName = $role->name;
+            $oldPermissions = $this->permissionNames($role);
+
             $role->update(['name' => $data['name']]);
             $role->syncPermissions($data['permissions'] ?? []);
+
+            if ($role->name !== $oldName) {
+                $this->audit($request, $role, 'renamed', 'This role was renamed', [
+                    'old' => ['name' => $oldName], 'attributes' => ['name' => $role->name],
+                ]);
+            }
+
+            $newPermissions = $this->permissionNames($role->load('permissions'));
+            $added = array_values(array_diff($newPermissions, $oldPermissions));
+            $removed = array_values(array_diff($oldPermissions, $newPermissions));
+
+            if ($added !== [] || $removed !== []) {
+                $this->audit($request, $role, 'permissions-changed', 'The permissions of this role were changed', [
+                    'old' => ['permissions' => $oldPermissions], 'attributes' => ['permissions' => $newPermissions],
+                ], ['added' => $added, 'removed' => $removed]);
+            }
         });
 
         return back()->with('success', __('Role updated successfully.'));
     }
 
-    public function destroy(Role $role): RedirectResponse
+    public function destroy(Request $request, Role $role): RedirectResponse
     {
         $this->authorize('delete', $role);
 
@@ -89,8 +113,39 @@ class RoleController extends Controller
             return back()->with('error', __('This role is given to users. Move them to another role first.'));
         }
 
-        $role->delete();
+        DB::transaction(function () use ($request, $role): void {
+            $this->audit($request, $role, 'deleted', 'This role was deleted', [
+                'old' => ['name' => $role->name, 'permissions' => $this->permissionNames($role)],
+            ]);
+
+            $role->delete();
+        });
 
         return back()->with('success', __('Role deleted successfully.'));
+    }
+
+    /**
+     * A change to a role in the activity log, with who made it. Spatie's Role keeps no log of its own.
+     *
+     * @param  array{old?: array<string, mixed>, attributes?: array<string, mixed>}  $changes
+     * @param  array<string, mixed>  $properties
+     */
+    private function audit(Request $request, Role $role, string $event, string $description, array $changes, array $properties = []): void
+    {
+        activity('Role')
+            ->performedOn($role)
+            ->causedBy($request->user())
+            ->event($event)
+            ->withChanges($changes)
+            ->withProperties($properties)
+            ->log($description);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function permissionNames(Role $role): array
+    {
+        return $role->permissions->pluck('name')->sort()->values()->all();
     }
 }

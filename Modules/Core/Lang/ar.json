@@ -129,5 +129,13 @@
     "Deleted": "حذف",
     "Password reset by an admin": "أعاد مدير تعيين كلمة المرور",
     "Password changed by its owner": "غيّر صاحب الحساب كلمة المرور",
-    "Password reset from an e-mailed link": "أُعيد تعيين كلمة المرور من رابط البريد"
+    "Password reset from an e-mailed link": "أُعيد تعيين كلمة المرور من رابط البريد",
+    "Setting": "الإعدادات",
+    "Role changed": "تغيّر الدور",
+    "Renamed": "تغيّر الاسم",
+    "Permissions changed": "تغيّرت الصلاحيات",
+    "Two-factor setup started": "بدأ إعداد التحقق بخطوتين",
+    "Two-factor authentication turned on": "فُعّل التحقق بخطوتين",
+    "Two-factor authentication turned off": "أُوقف التحقق بخطوتين",
+    "Recovery codes replaced": "استُبدلت رموز الاسترداد"
 }

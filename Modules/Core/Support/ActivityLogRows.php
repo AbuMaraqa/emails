@@ -29,6 +29,15 @@ final class ActivityLogRows
      */
     private const SUBJECTS = [
         'Modules\Core\Entities\User' => ['User', 'User View List'],
+        'Spatie\Permission\Models\Role' => ['Role', 'Roles And Permissions View List'],
+    ];
+
+    /**
+     * Entries about no model (settings are not one): log name => [label text, the permission that
+     * shows it].
+     */
+    private const LOG_NAMES = [
+        'Setting' => ['Settings', 'Setting View List'],
     ];
 
     private const EVENTS = [
@@ -38,6 +47,13 @@ final class ActivityLogRows
         'password-reset' => 'Password reset by an admin',
         'password-changed' => 'Password changed by its owner',
         'password-reset-by-link' => 'Password reset from an e-mailed link',
+        'role-changed' => 'Role changed',
+        'renamed' => 'Renamed',
+        'permissions-changed' => 'Permissions changed',
+        'two-factor-enabled' => 'Two-factor setup started',
+        'two-factor-confirmed' => 'Two-factor authentication turned on',
+        'two-factor-disabled' => 'Two-factor authentication turned off',
+        'recovery-codes-regenerated' => 'Recovery codes replaced',
     ];
 
     /**
@@ -48,6 +64,16 @@ final class ActivityLogRows
     public static function visibleTypes(Authorizable $user): array
     {
         return array_keys(array_filter(self::SUBJECTS, fn (array $subject) => $user->can($subject[1])));
+    }
+
+    /**
+     * The log names of entries about no model that $user may see.
+     *
+     * @return list<string>
+     */
+    public static function visibleLogNames(Authorizable $user): array
+    {
+        return array_keys(array_filter(self::LOG_NAMES, fn (array $logName) => $user->can($logName[1])));
     }
 
     /**
@@ -66,10 +92,10 @@ final class ActivityLogRows
             ->all();
     }
 
-    public static function subjectLabel(?string $type): string
+    public static function subjectLabel(?string $type, ?string $logName = null): string
     {
         if ($type === null || $type === '') {
-            return '—';
+            return isset(self::LOG_NAMES[$logName]) ? __(self::LOG_NAMES[$logName][0]) : '—';
         }
 
         return isset(self::SUBJECTS[$type]) ? __(self::SUBJECTS[$type][0]) : Str::headline(class_basename($type));
@@ -87,7 +113,7 @@ final class ActivityLogRows
             'log_name' => $activity->log_name,
             'event' => $event,
             'event_label' => isset(self::EVENTS[$event]) ? __(self::EVENTS[$event]) : Str::headline($event ?: (string) $activity->description),
-            'subject' => self::subjectLabel($activity->subject_type),
+            'subject' => self::subjectLabel($activity->subject_type, $activity->log_name),
             'subject_id' => $activity->subject_id,
             'causer' => $activity->causer?->getAttribute('name'),
             'created_at' => $activity->created_at?->format('Y-m-d H:i'),

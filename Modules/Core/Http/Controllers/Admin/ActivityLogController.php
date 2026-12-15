@@ -23,8 +23,12 @@ class ActivityLogController extends Controller
     public function index(Request $request): Response
     {
         // Only entries about records the viewer may list (a user's entries need User View List...).
+        // Entries about no model (settings) go by their log name instead.
         $types = ActivityLogRows::visibleTypes($request->user());
-        $visible = fn () => Activity::query()->whereIn('subject_type', $types);
+        $logNames = ActivityLogRows::visibleLogNames($request->user());
+        $visible = fn () => Activity::query()->where(fn (Builder $query) => $query
+            ->whereIn('subject_type', $types)
+            ->orWhere(fn (Builder $query) => $query->whereNull('subject_type')->whereIn('log_name', $logNames)));
 
         $causerIds = $visible()
             ->where('causer_type', (new User)->getMorphClass())

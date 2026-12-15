@@ -17,6 +17,7 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasMedia
@@ -108,6 +109,28 @@ class User extends Authenticatable implements HasMedia
         return $this->isSuperAdmin()
             && $this->isActive()
             && static::role(UserRole::SUPER_ADMIN->value)->where('status', UserStatus::ACTIVE)->whereKeyNot($this->id)->doesntExist();
+    }
+
+    /**
+     * The account's one role. A change is audited, old role → new role, with who made it.
+     */
+    public function setRole(Role $role): void
+    {
+        $old = $this->roles()->value('name');
+
+        $this->syncRoles([$role]);
+
+        if ($old === $role->name) {
+            return;
+        }
+
+        activity(class_basename($this))
+            ->performedOn($this)
+            ->causedBy(auth()->user())
+            ->event('role-changed')
+            ->withChanges(['old' => ['role' => $old], 'attributes' => ['role' => $role->name]])
+            ->withProperties(['old_role' => $old, 'new_role' => $role->name])
+            ->log('The role of this account was changed');
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Modules\Core\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Http\Requests\Admin\SettingRequest;
@@ -33,11 +34,23 @@ class SettingController extends Controller
     public function update(SettingRequest $request, GeneralSettings $settings): RedirectResponse
     {
         $data = $request->validated();
+        $old = $settings->toArray();
 
         $settings->site_name = $data['site_name'];
         $settings->panel_color = strtoupper($data['panel_color']);
         $settings->default_locale = $data['default_locale'];
         $settings->save();
+
+        // Settings are no model: the change is logged here, each changed key old → new (none is secret).
+        $changed = array_keys(array_diff_assoc($settings->toArray(), $old));
+
+        if ($changed !== []) {
+            activity('Setting')
+                ->causedBy($request->user())
+                ->event('updated')
+                ->withChanges(['old' => Arr::only($old, $changed), 'attributes' => Arr::only($settings->toArray(), $changed)])
+                ->log('The settings were changed');
+        }
 
         return to_route('settings')->with('success', __('Settings saved.'));
     }
