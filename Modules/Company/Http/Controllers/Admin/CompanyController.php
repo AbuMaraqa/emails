@@ -148,11 +148,16 @@ class CompanyController extends Controller
     }
 
     /**
-     * A soft delete: the row stays in the database.
+     * A soft delete: the row stays in the database. Refused while the company has domains, counted
+     * in every company whatever the admin is working in.
      */
     public function destroy(Company $company): RedirectResponse
     {
         $this->authorize('delete', $company);
+
+        if ($company->domains()->withoutCompanyScope()->exists()) {
+            return back()->with('error', __('This company still has domains.'));
+        }
 
         $company->delete();
 

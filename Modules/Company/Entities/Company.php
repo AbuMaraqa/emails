@@ -9,12 +9,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 use Modules\Company\Enums\CompanyStatus;
 use Modules\Core\Entities\User;
 use Modules\Core\Services\ImageService;
+use Modules\Mail\Entities\Domain;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\MediaLibrary\HasMedia;
@@ -108,6 +110,15 @@ class Company extends Model implements TranslatableContract, HasMedia
     public function users(): BelongsToMany
     {
         return $this->belongsToMany(User::class, config('company.table_prefix') . 'company_user')->withTimestamps();
+    }
+
+    /**
+     * The company's mail domains. Like every tenant relation it goes through the current-company
+     * scope: checks that must see them all use withoutCompanyScope().
+     */
+    public function domains(): HasMany
+    {
+        return $this->hasMany(Domain::class, 'company_id');
     }
 
     public function isActive(): bool
