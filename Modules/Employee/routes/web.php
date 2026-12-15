@@ -43,6 +43,7 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/{employee}/edit', 'edit')->whereNumber('employee')->name('edit')->can('Employee Update');
             Route::put('/{employee}', 'update')->whereNumber('employee')->name('update')->can('Employee Update');
             Route::delete('/{employee}', 'destroy')->whereNumber('employee')->name('destroy')->can('Employee Delete');
+            Route::put('/{employee}/restore', 'restore')->whereNumber('employee')->name('restore')->withTrashed()->can('Employee Delete');
             Route::post('/{employee}/invite', [InvitationController::class, 'store'])->whereNumber('employee')->name('invite')->middleware('throttle:10,1')->can('Employee Update');
         });
 

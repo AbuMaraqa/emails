@@ -63,6 +63,40 @@ class IsolationMatrixTest extends DatabaseTestCase
     }
 
     /**
+     * A restore route binds deleted records: another company's is a 404 too, and stays deleted.
+     */
+    public function test_every_restore_route_with_a_deleted_record_of_another_company_is_404(): void
+    {
+        $own = $this->recordsOf($this->makeCompany('Company A'), 'company-a.test');
+        $foreign = $this->recordsOf($this->makeCompany('Company B'), 'company-b.test');
+
+        $admin = User::factory()->create();
+        $admin->assignRole(UserRole::COMPANY_ADMIN->value);
+        $admin->givePermissionTo(Permission::all());
+        $admin->companies()->attach($own['company']);
+
+        $routes = $this->tenantRoutes()->filter(fn (RoutingRoute $route) => Str::endsWith($route->uri(), '/restore'));
+        $this->assertEqualsCanonicalizing(['employee', 'domain', 'account'], $routes->map(fn (RoutingRoute $route) => $route->parameterNames()[1])->values()->all());
+
+        foreach ($routes as $route) {
+            $parameter = $route->parameterNames()[1];
+            $restore = fn (int $id) => $this->actingAs($admin)
+                ->call($route->methods()[0], $this->siteUrl('/'.Str::replace(['{locale}', '{'.$parameter.'}'], ['ar', $id], $route->uri())))
+                ->getStatusCode();
+
+            $foreign[$parameter]->delete();
+            $own[$parameter]->delete();
+
+            $this->assertSame(404, $restore($foreign[$parameter]->getKey()), "{$route->uri()} must be 404 for another company.");
+            $this->assertSoftDeleted($foreign[$parameter]);
+
+            // Their own is found: only a Super Admin handles domains, so that one is refused by its policy.
+            $this->assertSame($parameter === 'domain' ? 403 : 302, $restore($own[$parameter]->getKey()), $route->uri());
+            $own[$parameter]->restore();
+        }
+    }
+
+    /**
      * The same actor opens their own records: the 404s above come from the company, not from a
      * broken URL.
      */

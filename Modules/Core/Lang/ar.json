@@ -127,6 +127,7 @@
     "Created": "إنشاء",
     "Updated": "تعديل",
     "Deleted": "حذف",
+    "Restored": "استعادة",
     "Password reset by an admin": "أعاد مدير تعيين كلمة المرور",
     "Password changed by its owner": "غيّر صاحب الحساب كلمة المرور",
     "Password reset from an e-mailed link": "أُعيد تعيين كلمة المرور من رابط البريد",
@@ -143,6 +144,13 @@
     "Choose a company first.": "اختر شركة أولًا.",
     "You cannot add records to this company.": "لا يمكنك الإضافة إلى هذه الشركة.",
     "The current company changed since you opened this page. Reload the page and try again.": "تغيّرت الشركة الحالية بعد فتح هذه الصفحة. أعد تحميل الصفحة ثم حاول مرة أخرى.",
+
+    "Records": "السجلات",
+    "Not deleted": "غير المحذوفة",
+    "Deleted only": "المحذوفة فقط",
+    "Deleted At": "تاريخ الحذف",
+    "Restore": "استعادة",
+    "The company of this record is deleted.": "الشركة التي يتبع لها هذا السجل محذوفة، فلا يمكن استعادته.",
 
     "Select companies": "اختر الشركات",
     "The account sees and manages only these companies.": "لا يرى صاحب الحساب ولا يدير إلا هذه الشركات.",

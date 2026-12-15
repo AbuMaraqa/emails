@@ -25,7 +25,7 @@ function update(key: string, event: Event): void {
         <legend class="mb-1 text-sm font-medium">{{ filter.label }}</legend>
 
         <select v-if="!filter.type || filter.type === 'select'" :class="control" :value="value(filter.key)" :aria-label="filter.label" @change="update(filter.key, $event)">
-            <option value="">{{ t('All') }}</option>
+            <option value="">{{ filter.emptyLabel ?? t('All') }}</option>
             <option v-for="option in filter.options" :key="option.value" :value="option.value">{{ option.label }}</option>
         </select>
 

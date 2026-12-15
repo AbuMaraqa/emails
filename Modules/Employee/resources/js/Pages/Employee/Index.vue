@@ -12,8 +12,9 @@ import DropdownSeparator from '@/Components/ui/DropdownSeparator.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
+import { deletedFilter, showsDeleted } from '@/lib/deletedRecords';
 import { can, t } from '@/lib/i18n';
-import { CircleCheck, Download, MinusSmall, Pencil, Trash2, Upload, UserRound } from '@/lib/icons';
+import { CircleCheck, Download, MinusSmall, Pencil, Restore, Trash2, Upload, UserRound } from '@/lib/icons';
 import { openedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
 import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
@@ -41,6 +42,8 @@ interface Row {
     updated_at: string | null;
     can_update: boolean;
     can_delete: boolean;
+    can_restore: boolean;
+    deleted_at: string | null;
 }
 
 const props = defineProps<{
@@ -71,6 +74,7 @@ const columns = computed<TableColumn[]>(() => [
     { key: 'status', label: t('Status'), sort: 'status' },
     { key: 'created_at', label: t('Created At'), sort: 'created_at', toggleable: true, hidden: true },
     { key: 'updated_at', label: t('Updated At'), sort: 'updated_at', toggleable: true, hidden: true },
+    ...(showsDeleted(props.table) ? [{ key: 'deleted_at', label: t('Deleted At') }] : []),
 ]);
 
 const filters = computed<TableFilter[]>(() => [
@@ -79,6 +83,7 @@ const filters = computed<TableFilter[]>(() => [
     { type: 'text', key: 'name', label: t('Name') },
     { type: 'text', key: 'employee_number', label: t('Employee number') },
     { type: 'date-range', key: 'created_at', label: t('Created At') },
+    deletedFilter(),
 ]);
 
 /** Activate, deactivate or delete the selected rows; every id is checked again on the server. */
@@ -97,6 +102,10 @@ async function bulk(action: 'activate' | 'deactivate' | 'delete', ids: (number |
             onError: (errors) => (bulkError.value = Object.values(errors)[0] ?? null),
         },
     );
+}
+
+function restore(row: Row): void {
+    router.put(route('employees.restore', row.id), {}, { preserveScroll: true });
 }
 
 async function remove(row: Row): Promise<void> {
@@ -123,7 +132,7 @@ async function remove(row: Row): Promise<void> {
         :table="table"
         :columns="columns"
         :filters="filters"
-        :selectable="canBulk"
+        :selectable="canBulk && !showsDeleted(table)"
         :empty-title="t('No employees found')"
         :empty-text="t('Add the employees of the current company.')"
     >
@@ -158,6 +167,7 @@ async function remove(row: Row): Promise<void> {
         <template #actions="{ row }">
             <RowMenu>
                 <DropdownItem v-if="can('Employee Update') && row.can_update" :href="route('employees.edit', row.id)"><Pencil />{{ t('Edit') }}</DropdownItem>
+                <DropdownItem v-if="can('Employee Delete') && row.can_restore" @select="restore(row)"><Restore />{{ t('Restore') }}</DropdownItem>
                 <DropdownSeparator v-if="can('Employee Delete') && row.can_delete" />
                 <DropdownItem v-if="can('Employee Delete') && row.can_delete" destructive @select="remove(row)"><Trash2 />{{ t('Delete') }}</DropdownItem>
             </RowMenu>

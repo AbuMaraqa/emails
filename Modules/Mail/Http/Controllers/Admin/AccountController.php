@@ -41,14 +41,18 @@ class AccountController extends Controller
                     AdminFilter::exact('type'),
                     AdminFilter::exact('domain', 'domain_id'),
                     AdminFilter::text('email'),
+                    AdminFilter::deleted(),
                     ...AdminFilter::dateRange('created_at'),
                 )
                 ->sorts('email', 'type', 'status', 'quota_mb', 'created_at', 'updated_at', 'id')
                 ->defaultSort('email')
                 ->rows(fn (Account $account) => [
                     ...$this->row($account),
-                    'can_update' => $request->user()->can('update', $account),
-                    'can_delete' => $request->user()->can('delete', $account),
+                    'deleted_at' => $account->deleted_at?->format('Y-m-d H:i'),
+                    'can_update' => ! $account->trashed() && $request->user()->can('update', $account),
+                    'can_delete' => ! $account->trashed() && $request->user()->can('delete', $account),
+                    'can_restore' => $account->trashed() && $request->user()->can('delete', $account)
+                        && $request->user()->can('Mail Account Delete'),
                 ]),
             'statusOptions' => $this->options(AccountStatus::cases()),
             'typeOptions' => $this->options(AccountType::cases()),
@@ -128,6 +132,29 @@ class AccountController extends Controller
         $account->delete();
 
         return back()->with('success', __('The account record was deleted. The mailbox on the server was not touched.'));
+    }
+
+    /**
+     * Brings a deleted record back (the route binds deleted ones too). The mailbox on the mail
+     * server was never touched. Its domain must be there, in the same company.
+     */
+    public function restore(Account $account): RedirectResponse
+    {
+        $this->authorize('delete', $account);
+
+        $domain = Domain::withoutCompanyScope()->withTrashed()->find($account->domain_id);
+
+        if ($domain === null || $domain->trashed()) {
+            return back()->with('error', __('The domain of this account is deleted. Restore the domain first.'));
+        }
+
+        if ($domain->company_id !== $account->company_id) {
+            return back()->with('error', __('The domain of this account now belongs to another company.'));
+        }
+
+        $account->restore();
+
+        return back()->with('success', __('Account record restored.'));
     }
 
     public function createOnServer(Account $account, MailServerProviderInterface $provider): RedirectResponse

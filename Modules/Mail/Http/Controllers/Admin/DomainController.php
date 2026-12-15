@@ -11,6 +11,7 @@ use Modules\Company\Entities\Company;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\DnsCheck;
 use Modules\Mail\Entities\Domain;
 use Modules\Mail\Enums\DomainStatus;
@@ -32,6 +33,7 @@ class DomainController extends Controller
                     AdminFilter::exact('status'),
                     AdminFilter::exact('company', 'company_id'),
                     AdminFilter::text('name'),
+                    AdminFilter::deleted(),
                     ...AdminFilter::dateRange('last_checked_at'),
                     ...AdminFilter::dateRange('created_at'),
                 )
@@ -39,9 +41,11 @@ class DomainController extends Controller
                 ->rows(fn (Domain $domain) => [
                     ...$this->row($domain),
                     'health' => $this->health($domain->latestDnsCheck),
-                    'can_update' => $request->user()->can('update', $domain),
-                    'can_check' => $request->user()->can('checkDns', $domain),
-                    'can_delete' => $request->user()->can('delete', $domain),
+                    'deleted_at' => $domain->deleted_at?->format('Y-m-d H:i'),
+                    'can_update' => ! $domain->trashed() && $request->user()->can('update', $domain),
+                    'can_check' => ! $domain->trashed() && $request->user()->can('checkDns', $domain),
+                    'can_delete' => ! $domain->trashed() && $request->user()->can('delete', $domain),
+                    'can_restore' => $domain->trashed() && $request->user()->can('delete', $domain),
                 ]),
             'statusOptions' => $this->statusOptions(),
             'companyOptions' => $this->companyOptions(),
@@ -143,14 +147,35 @@ class DomainController extends Controller
 
     /**
      * A soft delete: the row stays in the database. Nothing changes on the mail server or in DNS.
+     * Refused while the domain has account records, deleted ones aside.
      */
     public function destroy(Domain $domain): RedirectResponse
     {
         $this->authorize('delete', $domain);
 
+        if (Account::withoutCompanyScope()->where('domain_id', $domain->id)->exists()) {
+            return back()->with('error', __('This domain still has mail accounts. Delete their records first.'));
+        }
+
         $domain->delete();
 
         return back()->with('success', __('Domain deleted successfully.'));
+    }
+
+    /**
+     * Brings a deleted domain back as it was (the route binds deleted ones too).
+     */
+    public function restore(Domain $domain): RedirectResponse
+    {
+        $this->authorize('delete', $domain);
+
+        if ($domain->company === null) {
+            return back()->with('error', __('The company of this record is deleted.'));
+        }
+
+        $domain->restore();
+
+        return back()->with('success', __('Domain restored.'));
     }
 
     /**

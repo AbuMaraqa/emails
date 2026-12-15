@@ -91,7 +91,8 @@ class AccountRequest extends FormRequest
     }
 
     /**
-     * One record per address, deleted records included (the column is unique).
+     * One record per address, deleted records included (the columns are unique); one whose domain was
+     * renamed still holds its part before @. A deleted one the admin reaches can be restored.
      */
     private function uniqueAddress(): Closure
     {
@@ -106,13 +107,15 @@ class AccountRequest extends FormRequest
 
             $taken = Account::withoutCompanyScope()
                 ->withTrashed()
-                ->where('email', $value.'@'.$domain->name)
+                ->where(fn ($query) => $query
+                    ->where('email', $value.'@'.$domain->name)
+                    ->orWhere(fn ($query) => $query->where('domain_id', $domain->id)->where('local_part', (string) $value)))
                 ->when($account instanceof Account, fn ($query) => $query->whereKeyNot($account->id))
                 ->first();
 
             if ($taken !== null) {
-                $fail($taken->trashed()
-                    ? __('This address belongs to a deleted account record.')
+                $fail($taken->trashed() && app(CurrentCompany::class)->reaches($taken->company_id)
+                    ? __('This address is among the deleted account records. Show the deleted ones in the list to restore it.')
                     : __('This address is already recorded.'));
             }
         };

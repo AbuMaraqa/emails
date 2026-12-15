@@ -12,8 +12,9 @@ import DropdownSeparator from '@/Components/ui/DropdownSeparator.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
+import { deletedFilter, showsDeleted } from '@/lib/deletedRecords';
 import { can, t } from '@/lib/i18n';
-import { Pencil, Trash2 } from '@/lib/icons';
+import { Pencil, Restore, Trash2 } from '@/lib/icons';
 import { route } from '@/lib/route';
 import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
 
@@ -35,6 +36,8 @@ interface Row {
     updated_at: string | null;
     can_update: boolean;
     can_delete: boolean;
+    can_restore: boolean;
+    deleted_at: string | null;
 }
 
 const props = defineProps<{
@@ -54,6 +57,7 @@ const columns = computed<TableColumn[]>(() => [
     { key: 'quota_mb', label: t('Quota (MB)'), sort: 'quota_mb', toggleable: true },
     { key: 'created_at', label: t('Created At'), sort: 'created_at', toggleable: true, hidden: true },
     { key: 'updated_at', label: t('Updated At'), sort: 'updated_at', toggleable: true, hidden: true },
+    ...(showsDeleted(props.table) ? [{ key: 'deleted_at', label: t('Deleted At') }] : []),
 ]);
 
 const filters = computed<TableFilter[]>(() => [
@@ -62,7 +66,12 @@ const filters = computed<TableFilter[]>(() => [
     { key: 'domain', label: t('Domain'), options: props.domainOptions },
     { type: 'text', key: 'email', label: t('Mail address') },
     { type: 'date-range', key: 'created_at', label: t('Created At') },
+    deletedFilter(),
 ]);
+
+function restore(row: Row): void {
+    router.put(route('accounts.restore', row.id), {}, { preserveScroll: true });
+}
 
 async function remove(row: Row): Promise<void> {
     const confirmed = await confirm({
@@ -106,6 +115,7 @@ async function remove(row: Row): Promise<void> {
         <template #actions="{ row }">
             <RowMenu>
                 <DropdownItem v-if="can('Mail Account Update') && row.can_update" :href="route('accounts.edit', row.id)"><Pencil />{{ t('Edit') }}</DropdownItem>
+                <DropdownItem v-if="can('Mail Account Delete') && row.can_restore" @select="restore(row)"><Restore />{{ t('Restore') }}</DropdownItem>
                 <DropdownSeparator v-if="can('Mail Account Delete') && row.can_delete" />
                 <DropdownItem v-if="can('Mail Account Delete') && row.can_delete" destructive @select="remove(row)"><Trash2 />{{ t('Delete record') }}</DropdownItem>
             </RowMenu>

@@ -40,6 +40,7 @@ class EmployeeController extends Controller
                     AdminFilter::exact('status'),
                     AdminFilter::exact('department', 'department_id'),
                     AdminFilter::text('employee_number'),
+                    AdminFilter::deleted(),
                     ...AdminFilter::dateRange('created_at'),
                 )
                 ->sorts('employee_number', 'status', 'created_at', 'updated_at', 'id')
@@ -58,8 +59,10 @@ class EmployeeController extends Controller
                     'status_label' => $employee->status->getLabel(),
                     'created_at' => $employee->created_at?->format('Y-m-d H:i'),
                     'updated_at' => $employee->updated_at?->format('Y-m-d H:i'),
-                    'can_update' => $request->user()->can('update', $employee),
-                    'can_delete' => $request->user()->can('delete', $employee),
+                    'deleted_at' => $employee->deleted_at?->format('Y-m-d H:i'),
+                    'can_update' => ! $employee->trashed() && $request->user()->can('update', $employee),
+                    'can_delete' => ! $employee->trashed() && $request->user()->can('delete', $employee),
+                    'can_restore' => $employee->trashed() && $request->user()->can('delete', $employee),
                 ]),
             'statusOptions' => $this->statusOptions(),
             'departmentOptions' => $this->departmentOptions(),
@@ -181,6 +184,27 @@ class EmployeeController extends Controller
         $employee->delete();
 
         return back()->with('success', __('Employee deleted successfully.'));
+    }
+
+    /**
+     * Brings a deleted employee back (the route binds deleted ones too), without a department that
+     * was deleted meanwhile.
+     */
+    public function restore(Employee $employee): RedirectResponse
+    {
+        $this->authorize('delete', $employee);
+
+        if ($employee->company === null) {
+            return back()->with('error', __('The company of this record is deleted.'));
+        }
+
+        if ($employee->department === null) {
+            $employee->department_id = null;
+        }
+
+        $employee->restore();
+
+        return back()->with('success', __('Employee restored.'));
     }
 
     /**

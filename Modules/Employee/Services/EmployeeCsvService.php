@@ -126,7 +126,7 @@ class EmployeeCsvService
             $employee = Employee::forCompany($companyId)->withTrashed()->where('employee_number', $number)->first();
 
             if ($employee?->trashed()) {
-                $result->error($line, __('This employee number belongs to a deleted employee.'));
+                $result->error($line, __('This employee number belongs to a deleted employee. Show the deleted ones in the list to restore them.'));
 
                 continue;
             }

@@ -15,6 +15,7 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/{domain}/edit', 'edit')->whereNumber('domain')->name('edit')->can('Domain Update');
             Route::put('/{domain}', 'update')->whereNumber('domain')->name('update')->can('Domain Update');
             Route::delete('/{domain}', 'destroy')->whereNumber('domain')->name('destroy')->can('Domain Delete');
+            Route::put('/{domain}/restore', 'restore')->whereNumber('domain')->name('restore')->withTrashed()->can('Domain Delete');
             Route::post('/{domain}/check', 'check')->whereNumber('domain')->name('check')->middleware('throttle:6,1')->can('Domain Check DNS');
         });
 
@@ -25,6 +26,7 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/{account}/edit', 'edit')->whereNumber('account')->name('edit')->can('Mail Account Update');
             Route::put('/{account}', 'update')->whereNumber('account')->name('update')->can('Mail Account Update');
             Route::delete('/{account}', 'destroy')->whereNumber('account')->name('destroy')->can('Mail Account Delete');
+            Route::put('/{account}/restore', 'restore')->whereNumber('account')->name('restore')->withTrashed()->can('Mail Account Delete');
 
             // Asks the mail server; the record itself never changes here.
             Route::prefix('{account}/server')->whereNumber('account')->name('server.')->middleware('throttle:10,1')->group(function () {

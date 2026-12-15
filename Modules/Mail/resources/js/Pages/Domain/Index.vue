@@ -12,8 +12,9 @@ import DropdownSeparator from '@/Components/ui/DropdownSeparator.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
+import { deletedFilter, showsDeleted } from '@/lib/deletedRecords';
 import { can, t } from '@/lib/i18n';
-import { Eye, Pencil, Refresh, Trash2 } from '@/lib/icons';
+import { Eye, Pencil, Refresh, Restore, Trash2 } from '@/lib/icons';
 import { route } from '@/lib/route';
 import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
 
@@ -37,6 +38,8 @@ interface Row {
     can_update: boolean;
     can_check: boolean;
     can_delete: boolean;
+    can_restore: boolean;
+    deleted_at: string | null;
 }
 
 const props = defineProps<{ table: TablePayload<Row>; statusOptions: Option[]; companyOptions: Option[] }>();
@@ -50,6 +53,7 @@ const columns = computed<TableColumn[]>(() => [
     { key: 'last_checked_at', label: t('Last checked'), sort: 'last_checked_at', toggleable: true },
     { key: 'created_at', label: t('Created At'), sort: 'created_at', toggleable: true, hidden: true },
     { key: 'updated_at', label: t('Updated At'), sort: 'updated_at', toggleable: true, hidden: true },
+    ...(showsDeleted(props.table) ? [{ key: 'deleted_at', label: t('Deleted At') }] : []),
 ]);
 
 const filters = computed<TableFilter[]>(() => [
@@ -58,10 +62,15 @@ const filters = computed<TableFilter[]>(() => [
     { type: 'text', key: 'name', label: t('Domain name') },
     { type: 'date-range', key: 'last_checked_at', label: t('Last checked') },
     { type: 'date-range', key: 'created_at', label: t('Created At') },
+    deletedFilter(),
 ]);
 
 function checkNow(row: Row): void {
     router.post(route('domains.check', row.id), {}, { preserveScroll: true });
+}
+
+function restore(row: Row): void {
+    router.put(route('domains.restore', row.id), {}, { preserveScroll: true });
 }
 
 async function remove(row: Row): Promise<void> {
@@ -80,7 +89,7 @@ async function remove(row: Row): Promise<void> {
 
     <DataTable :table="table" :columns="columns" :filters="filters" :empty-title="t('No domains found')" :empty-text="t('Add the mail domains of each company.')">
         <template #cell-name="{ row }">
-            <Link v-if="can('Domain View')" :href="route('domains.show', row.id)" dir="ltr" class="font-medium text-brand-600 hover:underline dark:text-brand-400">{{ row.name }}</Link>
+            <Link v-if="can('Domain View') && !row.deleted_at" :href="route('domains.show', row.id)" dir="ltr" class="font-medium text-brand-600 hover:underline dark:text-brand-400">{{ row.name }}</Link>
             <span v-else dir="ltr" class="font-medium">{{ row.name }}</span>
         </template>
         <template #cell-dkim_selector="{ row }">
@@ -94,9 +103,10 @@ async function remove(row: Row): Promise<void> {
         </template>
         <template #actions="{ row }">
             <RowMenu>
-                <DropdownItem v-if="can('Domain View')" :href="route('domains.show', row.id)"><Eye />{{ t('View') }}</DropdownItem>
+                <DropdownItem v-if="can('Domain View') && !row.deleted_at" :href="route('domains.show', row.id)"><Eye />{{ t('View') }}</DropdownItem>
                 <DropdownItem v-if="can('Domain Check DNS') && row.can_check" @select="checkNow(row)"><Refresh />{{ t('Check now') }}</DropdownItem>
                 <DropdownItem v-if="can('Domain Update') && row.can_update" :href="route('domains.edit', row.id)"><Pencil />{{ t('Edit') }}</DropdownItem>
+                <DropdownItem v-if="can('Domain Delete') && row.can_restore" @select="restore(row)"><Restore />{{ t('Restore') }}</DropdownItem>
                 <DropdownSeparator v-if="can('Domain Delete') && row.can_delete" />
                 <DropdownItem v-if="can('Domain Delete') && row.can_delete" destructive @select="remove(row)"><Trash2 />{{ t('Delete') }}</DropdownItem>
             </RowMenu>

@@ -2,10 +2,12 @@
 
 namespace Modules\Mail\Http\Requests\Admin;
 
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
+use Modules\Core\Support\CurrentCompany;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
 
@@ -41,8 +43,6 @@ class DomainRequest extends FormRequest
      */
     public function rules(): array
     {
-        $domain = $this->route('domain');
-
         return [
             // The name column is unique among deleted domains too.
             'name' => [
@@ -51,7 +51,7 @@ class DomainRequest extends FormRequest
                 'max:253',
                 'regex:/^(?!-)([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/',
                 'not_regex:/(^|\.)-|-\./',
-                Rule::unique(config('mail.table_prefix') . 'domains', 'name')->ignore($domain instanceof Domain ? $domain->id : null),
+                $this->uniqueName(),
             ],
             'company_id' => [
                 'required',
@@ -61,6 +61,28 @@ class DomainRequest extends FormRequest
             'dkim_selector' => ['nullable', 'string', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/'],
             'active' => ['required', 'boolean'],
         ];
+    }
+
+    /**
+     * One record per name, deleted domains included; a deleted one the admin reaches can be restored.
+     */
+    private function uniqueName(): Closure
+    {
+        $domain = $this->route('domain');
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($domain): void {
+            $taken = Domain::withoutCompanyScope()
+                ->withTrashed()
+                ->where('name', (string) $value)
+                ->when($domain instanceof Domain, fn ($query) => $query->whereKeyNot($domain->id))
+                ->first();
+
+            if ($taken !== null) {
+                $fail($taken->trashed() && app(CurrentCompany::class)->reaches($taken->company_id)
+                    ? __('This domain is among the deleted domains. Show the deleted ones in the list to restore it.')
+                    : __('This domain is already recorded.'));
+            }
+        };
     }
 
     /**

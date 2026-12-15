@@ -52,6 +52,18 @@ class CurrentCompany
     }
 
     /**
+     * Whether the signed-in user may work in this company, current or not: what a message may say
+     * about one of its records.
+     */
+    public function reaches(int $companyId): bool
+    {
+        $user = auth()->user();
+        $allowed = $user instanceof User ? $this->allowedIds($user) : [];
+
+        return $allowed === null || in_array($companyId, $allowed, true);
+    }
+
+    /**
      * The current company's id, or a validation error on `company` asking to pick one: a record is
      * never created without its company.
      */

@@ -33,6 +33,7 @@ export { default as LockPassword } from '~icons/solar/lock-password-linear';
 export { default as ShieldKeyhole } from '~icons/solar/shield-keyhole-linear';
 export { default as KeyMinimalistic } from '~icons/solar/key-minimalistic-linear';
 export { default as Refresh } from '~icons/solar/refresh-linear';
+export { default as Restore } from '~icons/solar/undo-left-linear';
 export { default as Smartphone } from '~icons/solar/smartphone-linear';
 export { default as Globe } from '~icons/solar/global-linear';
 export { default as GripVertical } from '~icons/solar/reorder-linear';

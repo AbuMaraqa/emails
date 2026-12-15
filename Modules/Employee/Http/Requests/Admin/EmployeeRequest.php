@@ -2,9 +2,9 @@
 
 namespace Modules\Employee\Http\Requests\Admin;
 
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Modules\Core\Support\CurrentCompany;
 use Modules\Employee\Entities\Employee;
@@ -66,7 +66,6 @@ class EmployeeRequest extends FormRequest
     public function rules(): array
     {
         $companyId = $this->companyId();
-        $employee = $this->route('employee');
 
         $rules = [
             // Only a department of the employee's own company (the current one for a new employee).
@@ -77,9 +76,7 @@ class EmployeeRequest extends FormRequest
                 'string',
                 'max:50',
                 'regex:/^[A-Za-z0-9._\/-]+$/',
-                Rule::unique(config('employee.table_prefix') . 'employees', 'employee_number')
-                    ->where('company_id', $companyId)
-                    ->ignore($employee instanceof Employee ? $employee->id : null),
+                $this->uniqueNumber($companyId),
             ],
             'work_phone' => ['nullable', 'string', 'regex:/^[0-9+\-\s()]{6,20}$/'],
             'mobile_phone' => ['nullable', 'string', 'regex:/^[0-9+\-\s()]{6,20}$/'],
@@ -146,6 +143,29 @@ class EmployeeRequest extends FormRequest
             'social_links.*.url.starts_with' => __('Write a full link that starts with https://.'),
             'photo.dimensions' => __('The photo must be at least 200 × 200 pixels and at most 6000 × 6000.'),
         ];
+    }
+
+    /**
+     * One employee per number in a company; a deleted one is named as such, they can be restored.
+     */
+    private function uniqueNumber(?int $companyId): Closure
+    {
+        $employee = $this->route('employee');
+
+        return function (string $attribute, mixed $value, Closure $fail) use ($employee, $companyId): void {
+            $taken = Employee::withoutCompanyScope()
+                ->withTrashed()
+                ->where('company_id', $companyId)
+                ->where('employee_number', (string) $value)
+                ->when($employee instanceof Employee, fn ($query) => $query->whereKeyNot($employee->id))
+                ->first();
+
+            if ($taken !== null) {
+                $fail($taken->trashed()
+                    ? __('This employee number belongs to a deleted employee. Show the deleted ones in the list to restore them.')
+                    : __('This employee number is already used in this company.'));
+            }
+        };
     }
 
     /**

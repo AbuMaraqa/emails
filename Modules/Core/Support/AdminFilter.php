@@ -28,6 +28,18 @@ final class AdminFilter
     }
 
     /**
+     * Only the soft-deleted rows, to find one and restore it. Without it a list has none of them.
+     */
+    public static function deleted(string $name = 'deleted'): AllowedFilter
+    {
+        return AllowedFilter::callback($name, function (Builder $query, mixed $value): void {
+            if (filter_var($value, FILTER_VALIDATE_BOOLEAN)) {
+                $query->onlyTrashed();
+            }
+        });
+    }
+
+    /**
      * Case-insensitive text match on a column.
      */
     public static function text(string $name, ?string $column = null): AllowedFilter

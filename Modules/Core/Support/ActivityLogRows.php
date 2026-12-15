@@ -44,6 +44,7 @@ final class ActivityLogRows
         'created' => 'Created',
         'updated' => 'Updated',
         'deleted' => 'Deleted',
+        'restored' => 'Restored',
         'password-reset' => 'Password reset by an admin',
         'password-changed' => 'Password changed by its owner',
         'password-reset-by-link' => 'Password reset from an e-mailed link',

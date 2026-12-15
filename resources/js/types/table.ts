@@ -35,7 +35,7 @@ export interface FilterOption {
  * `filter[key_from]` and `filter[key_to]`.
  */
 export type TableFilter =
-    | { type?: 'select'; key: string; label: string; options: FilterOption[] }
+    | { type?: 'select'; key: string; label: string; options: FilterOption[]; /** What no choice means; "All" by default. */ emptyLabel?: string }
     | { type: 'boolean'; key: string; label: string; trueLabel?: string; falseLabel?: string }
     | { type: 'text'; key: string; label: string; placeholder?: string }
     | { type: 'date-range'; key: string; label: string }
