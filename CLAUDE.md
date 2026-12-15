@@ -60,6 +60,9 @@ answers `unsupported`). Next: phase 6, the Signature module.
   console use `forCompany()` / `withoutCompanyScope()`), `exists` rules go through `CurrentCompany::exists()`,
   another company's record is 404. `tests/Feature/IsolationMatrixTest.php` walks every admin route that takes a
   company-owned record: add a new entity's parameter to it.
+- Reach: `activeCompanyIds()` is what a user may open (suspended companies are out), `companyIds()` every membership; an account that also belongs outside the actor's reach is a Super Admin's to change (`UserPolicy::manageAccount`).
+- Whatever writes into "the current company" (add, import, bulk) sends the page's `company_id` (`lib/openedCompany.ts`) and calls `CurrentCompany::confirm()` / `requireConfirmed()`: another tab may have switched.
+- New soft-deleted, company-owned entities: `AdminFilter::deleted()` + a `*.restore` route (`withTrashed`, the Delete permission), and an entry in `ActivityLogRows::SUBJECTS`.
 - Employee profile requests: an employee edits only `Employee::SELF_EDITABLE` at `/me`; the company setting decides
   whether it waits as a `ProfileRequest` (one pending per employee, approve/reject on the model) or applies at once.
 - Never run `migrate:fresh` or `--env=testing` on the dev database (there is no `.env.testing`): `php artisan
