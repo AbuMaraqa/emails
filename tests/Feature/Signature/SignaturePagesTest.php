@@ -15,6 +15,8 @@ use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountStatus;
 use Modules\Mail\Enums\AccountType;
 use Modules\Signature\Entities\Template;
+use Modules\Signature\Services\SignatureRenderer;
+use RuntimeException;
 use Tests\Concerns\MakesSignatures;
 use Tests\DatabaseTestCase;
 
@@ -142,10 +144,10 @@ class SignaturePagesTest extends DatabaseTestCase
         $company->update(['signature_template_id' => $template->id]);
         $this->assertStringEndsWith("/en/admin/templates/{$template->id}/edit", $reason($admin)['action']['url']);
 
-        // Published, and the signature is still on its way.
+        // Published, and there is still none: it could not be drawn.
         Queue::fake();
         $template->publish($admin);
-        $this->assertSame(['text' => 'The signature is being prepared. Reload the page in a moment.', 'action' => null], $reason($admin));
+        $this->assertSame('The signature could not be prepared.', $reason($admin)['text']);
 
         $employee->update(['status' => EmployeeStatus::INACTIVE]);
         $this->assertSame('The employee of this account is not active, so it has no signature.', $reason($admin)['text']);
@@ -154,6 +156,50 @@ class SignaturePagesTest extends DatabaseTestCase
 
         $this->actingAs($admin)->get($this->siteUrl('/en/admin/signatures?filter[ready]=1'))->assertInertia(fn (Assert $page) => $page->where('table.meta.total', 0));
         $this->actingAs($admin)->get($this->siteUrl('/en/admin/signatures?filter[ready]=0'))->assertInertia(fn (Assert $page) => $page->where('table.meta.total', 1));
+    }
+
+    /**
+     * A signature that could not be drawn says so, to everyone who looks for it, and whoever may
+     * publish tries again from there.
+     */
+    public function test_a_signature_that_could_not_be_drawn_is_tried_again(): void
+    {
+        [$company, $employee, $account, $user] = $this->signedCompany('Mazaya', 'mazayaco.ps', 'Shadi');
+        $admin = $this->companyAdmin($company);
+        $url = $this->siteUrl("/en/admin/signatures/{$account->id}/render");
+        $row = fn (User $viewer) => $this->actingAs($viewer)->get($this->siteUrl('/en/admin/signatures'))->assertOk()->viewData('page')['props']['table']['data'][0];
+        $mine = fn () => $this->actingAs($user)->get($this->siteUrl('/en/me'))->assertOk()->viewData('page')['props']['signatures'][0];
+        $this->assertNull($row($admin)['reason']);
+
+        // The change is saved, and the signature keeps what it said before.
+        $this->app->bind(SignatureRenderer::class, fn () => throw new RuntimeException('cannot draw'));
+        $employee->refresh()->update(['work_phone' => '02 888 8888']);
+
+        $retry = ['label' => 'Try again', 'url' => route('signatures.render', ['locale' => 'en', 'account' => $account->id]), 'method' => 'post'];
+        $this->assertCount(1, $row($admin)['signatures']);
+        $this->assertSame(['text' => 'The last changes could not be put in this signature.', 'action' => $retry], $row($admin)['reason']);
+        $this->assertNull($row($this->itAdmin($company))['reason']['action']);
+        $this->assertSame(['text' => 'The last changes could not be put in this signature. Tell whoever manages the signatures in your company.', 'action' => null], $mine()['reason']);
+
+        // Without any stored signature.
+        $account->signatures()->delete();
+        $this->assertSame(['text' => 'The signature could not be prepared.', 'action' => $retry], $row($admin)['reason']);
+        $this->assertSame(['text' => 'The signature could not be prepared. Tell whoever manages the signatures in your company.', 'action' => null], $mine()['reason']);
+
+        // Trying again: still broken, then mended.
+        $this->actingAs($user)->post($url)->assertForbidden();
+        $this->actingAs($this->itAdmin($company))->post($url)->assertForbidden();
+        $this->actingAs($admin)->post($url)->assertSessionHas('error', 'The signature could not be prepared. Try again later.');
+        $this->app->bind(SignatureRenderer::class);
+        $this->actingAs($admin)->post($url)->assertSessionHas('success', 'The signature is ready.');
+
+        $this->assertNull($row($admin)['reason']);
+        $this->assertStringContainsString('02 888 8888', $row($admin)['signatures'][0]['html']);
+
+        // One of two languages is missing: not everything is there.
+        $account->refresh()->update(['signature_locales' => ['ar', 'en']]);
+        $account->signatures()->where('locale', 'en')->delete();
+        $this->assertSame($retry, $row($admin)['reason']['action']);
     }
 
     /**

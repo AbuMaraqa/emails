@@ -11,6 +11,7 @@ import { CircleAlert, Download } from '@/lib/icons';
 
 import SignatureFrame from '../../parts/SignatureFrame.vue';
 import CopyButton from './CopyButton.vue';
+import SignatureReason from './SignatureReason.vue';
 import SignatureSteps from './SignatureSteps.vue';
 import { signatureText } from './signatureText';
 import TestCopyNotice from './TestCopyNotice.vue';
@@ -67,6 +68,8 @@ function download(): void {
             <ChoiceButtons v-if="account.signatures.length > 1" v-model="language" :label="t('Language')" :options="account.signatures.map((item) => ({ value: item.locale, label: item.native }))" />
         </div>
 
+        <SignatureReason v-if="account.reason" class="justify-between" :reason="account.reason" />
+
         <template v-if="signature">
             <div class="overflow-hidden rounded-lg border border-line">
                 <SignatureFrame :html="signature.html" :dir="signature.dir" />
@@ -92,10 +95,5 @@ function download(): void {
                 </Fold>
             </div>
         </template>
-
-        <div v-else-if="account.reason" class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-muted">{{ account.reason.text }}</p>
-            <Button v-if="account.reason.action" :href="account.reason.action.url">{{ account.reason.action.label }}</Button>
-        </div>
     </div>
 </template>

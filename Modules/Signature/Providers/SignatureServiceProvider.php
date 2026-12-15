@@ -3,6 +3,7 @@
 namespace Modules\Signature\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
@@ -72,10 +73,11 @@ class SignatureServiceProvider extends ServiceProvider
      */
     protected function registerCommandSchedules(): void
     {
-        // $this->app->booted(function () {
-        //     $schedule = $this->app->make(Schedule::class);
-        //     $schedule->command('inspire')->hourly();
-        // });
+        $this->app->booted(function () {
+            $schedule = $this->app->make(Schedule::class);
+            // Repairs what a failed drawing left missing, out of date or behind.
+            $schedule->command('signatures:render')->dailyAt('04:00')->withoutOverlapping();
+        });
     }
 
     /**

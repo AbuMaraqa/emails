@@ -16,6 +16,7 @@ import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
 
 import CopyButton from './parts/CopyButton.vue';
 import SignatureCard from './parts/SignatureCard.vue';
+import SignatureReason from './parts/SignatureReason.vue';
 import { signatureText } from './parts/signatureText';
 import TestCopyNotice from './parts/TestCopyNotice.vue';
 import type { AccountSignature } from './parts/types';
@@ -46,11 +47,13 @@ const filters = computed<TableFilter[]>(() => [
 ]);
 
 /** The signature that is open: its look, its languages and where to paste it. */
-const shown = ref<Row | null>(null);
+const shownId = ref<number | null>(null);
+/** Read from the list: after another try it shows the new one. */
+const shown = computed(() => props.table.data.find((row) => row.id === shownId.value) ?? null);
 const isOpen = computed({
     get: () => shown.value !== null,
     set: (open) => {
-        if (!open) shown.value = null;
+        if (!open) shownId.value = null;
     },
 });
 </script>
@@ -73,14 +76,11 @@ const isOpen = computed({
         </template>
         <template #cell-signature="{ row }">
             <div v-if="row.signatures.length" class="flex flex-wrap items-center gap-2">
-                <CopyButton size="sm" variant="primary" :label="t('Copy the signature')" :copy="() => copyHtml(row.signatures[0].html, signatureText(row.signatures[0].html))" @failed="shown = row" />
-                <Button size="sm" @click="shown = row"><Eye />{{ t('View') }}</Button>
+                <CopyButton size="sm" variant="primary" :label="t('Copy the signature')" :copy="() => copyHtml(row.signatures[0].html, signatureText(row.signatures[0].html))" @failed="shownId = row.id" />
+                <Button size="sm" @click="shownId = row.id"><Eye />{{ t('View') }}</Button>
                 <Badge v-for="signature in row.signatures.length > 1 ? row.signatures : []" :key="signature.locale">{{ signature.native }}</Badge>
             </div>
-            <div v-else-if="row.reason" class="flex flex-wrap items-center gap-x-3 gap-y-2">
-                <span class="text-muted">{{ row.reason.text }}</span>
-                <Button v-if="row.reason.action" size="sm" :href="row.reason.action.url">{{ row.reason.action.label }}</Button>
-            </div>
+            <SignatureReason v-if="row.reason" :class="{ 'mt-2': row.signatures.length }" :reason="row.reason" size="sm" />
         </template>
     </DataTable>
 

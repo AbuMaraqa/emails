@@ -164,7 +164,12 @@
 
     "This company has no published signature yet.": "لم يُنشر توقيع لهذه الشركة بعد.",
     "Your company has not published a signature yet. It shows here when it does.": "لم تنشر شركتك توقيعًا بعد. سيظهر هنا حين تنشره.",
-    "The signature is being prepared. Reload the page in a moment.": "التوقيع قيد التجهيز. أعد تحميل الصفحة بعد لحظات.",
+    "The signature could not be prepared.": "تعذّر تجهيز التوقيع.",
+    "The signature could not be prepared. Tell whoever manages the signatures in your company.": "تعذّر تجهيز التوقيع. أبلغ المسؤول عن التواقيع في شركتك.",
+    "The last changes could not be put in this signature.": "تعذّر تحديث هذا التوقيع، فلا تظهر فيه آخر التعديلات.",
+    "The last changes could not be put in this signature. Tell whoever manages the signatures in your company.": "تعذّر تحديث هذا التوقيع، فلا تظهر فيه آخر التعديلات. أبلغ المسؤول عن التواقيع في شركتك.",
+    "The signature could not be prepared. Try again later.": "تعذّر تجهيز التوقيع. أعد المحاولة لاحقًا.",
+    "The signature is ready.": "التوقيع جاهز.",
     "This mail account is suspended or deleted, so it has no signature.": "حساب البريد هذا موقوف أو محذوف، فلا توقيع له.",
     "The employee of this account is not active, so it has no signature.": "صاحب هذا الحساب ليس موظفًا نشطًا، فلا توقيع له.",
     "The company of this account is not active, so it has no signature.": "شركة هذا الحساب موقوفة، فلا توقيع له.",

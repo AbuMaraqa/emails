@@ -4,6 +4,7 @@ namespace Modules\Signature\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -14,12 +15,14 @@ use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\CurrentCompany;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
+use Modules\Signature\Jobs\RenderSignatures;
 use Modules\Signature\Support\AccountSignatures;
 use Spatie\QueryBuilder\AllowedFilter;
+use Throwable;
 
 /**
  * Every mail account with its finished signature, ready to be copied. The signatures are drawn by
- * the RenderSignatures job; nothing is written here.
+ * the RenderSignatures job.
  */
 class SignatureController extends Controller
 {
@@ -66,5 +69,22 @@ class SignatureController extends Controller
                 : [],
             'allCompanies' => $allCompanies,
         ]);
+    }
+
+    /**
+     * Draws the signature of one account again, after it could not be drawn. Whether it may have one
+     * is the job's to say: then the page gives the reason.
+     */
+    public function render(Account $account): RedirectResponse
+    {
+        try {
+            RenderSignatures::dispatchSync($account->id);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->with('error', __('The signature could not be prepared. Try again later.'));
+        }
+
+        return $account->signatures()->exists() ? back()->with('success', __('The signature is ready.')) : back();
     }
 }

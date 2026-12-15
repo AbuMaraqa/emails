@@ -10,7 +10,8 @@ use Throwable;
 
 /**
  * Draws every account's signature again, or one company's: after an update that changed a layout,
- * or to repair what could not be drawn. Safe to run at any time.
+ * or to repair what could not be drawn. It also takes away what should not be there. Runs every
+ * night, and is safe to run at any time.
  */
 class RenderSignaturesCommand extends Command
 {

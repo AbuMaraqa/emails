@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { copyHtml } from '@/lib/copyHtml';
+import { router } from '@/test/setup';
 
 import type { AccountSignature } from '../parts/types';
 import { signatureText } from '../parts/signatureText';
@@ -46,11 +47,22 @@ describe('SignatureCard', () => {
     });
 
     it('says why there is none, with the way to one', () => {
-        const wrapper = open([account({ signatures: [], reason: { text: 'No signature yet.', action: { label: 'Create it', url: '/templates/add' } } })]);
+        const wrapper = open([account({ signatures: [], reason: { text: 'No signature yet.', action: { label: 'Create it', url: '/templates/add', method: 'get' } } })]);
 
         expect(wrapper.text()).toContain('No signature yet.');
         expect(wrapper.get('a').attributes('href')).toBe('/templates/add');
         expect(button(wrapper, 'Copy the signature')).toBeUndefined();
+    });
+
+    it('tries again from the page, and still shows an older signature', async () => {
+        const reason = { text: 'The last changes could not be put in this signature.', action: { label: 'Try again', url: '/signatures/5/render', method: 'post' as const } };
+        const wrapper = open([account({ reason })]);
+
+        expect(wrapper.text()).toContain(reason.text);
+        expect(button(wrapper, 'Copy the signature')).toBeDefined();
+
+        await button(wrapper, 'Try again')!.trigger('click');
+        expect(router.post.mock.calls[0].slice(0, 2)).toEqual(['/signatures/5/render', {}]);
     });
 
     it('warns that a local copy has no images for others', () => {

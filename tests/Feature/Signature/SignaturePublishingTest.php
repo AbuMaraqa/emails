@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Signature;
 
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -297,6 +299,32 @@ class SignaturePublishingTest extends DatabaseTestCase
         $this->app->bind(SignatureRenderer::class);
         $this->artisan('signatures:render', ['--company' => $this->company->id])->assertSuccessful();
         $this->assertStringContainsString('02 888 8888', $this->html());
+    }
+
+    /**
+     * Every night what is stored is made what it should be: a missing signature is drawn, and one
+     * that should not be there goes.
+     */
+    public function test_signatures_are_repaired_every_night(): void
+    {
+        $this->companyTemplate();
+        $row = (array) DB::table((new Signature)->getTable())->first(['template_version_id', 'html', 'hash']);
+        $suspended = $this->makeAccount($this->account->domain()->withoutGlobalScopes()->first(), 'old', ['status' => AccountStatus::SUSPENDED]);
+        $deleted = $this->makeAccount($this->account->domain()->withoutGlobalScopes()->first(), 'gone');
+        $deleted->delete();
+
+        // As a change that never reached the signatures leaves them.
+        DB::table((new Signature)->getTable())->delete();
+        foreach ([[$suspended->id, 'ar'], [$deleted->id, 'ar'], [$this->account->id, 'en']] as [$id, $locale]) {
+            DB::table((new Signature)->getTable())->insert([...$row, 'account_id' => $id, 'locale' => $locale]);
+        }
+
+        $event = collect(app(Schedule::class)->events())->first(fn (Event $event) => str_contains((string) $event->command, 'signatures:render'));
+        $this->assertNotNull($event, 'signatures:render is not scheduled.');
+        $this->assertSame('0 4 * * *', $event->expression);
+
+        $this->artisan('signatures:render')->assertSuccessful();
+        $this->assertSame([[$this->account->id, 'ar']], Signature::all()->map(fn (Signature $signature) => [$signature->account_id, $signature->locale])->all());
     }
 
     public function test_both_languages_give_two_signatures(): void

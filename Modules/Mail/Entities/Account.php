@@ -73,6 +73,8 @@ class Account extends Model
         'type' => AccountType::class,
         'status' => AccountStatus::class,
         'signature_locales' => 'array',
+        // Set and cleared by the RenderSignatures job.
+        'signature_failed_at' => 'datetime',
         'quota_mb' => 'integer',
         'used_mb' => 'integer',
         'last_synced_at' => 'datetime',

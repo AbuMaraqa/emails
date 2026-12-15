@@ -10,14 +10,14 @@ use Modules\Signature\Entities\Signature;
 
 /**
  * The finished signatures of one mail account as every page shows them (SignatureCard.vue): its
- * languages, the default first, or why there is none. No id and no template name: the employee's
- * own page shows the same.
+ * languages, the default first, and why there is none or why it is not up to date. No id and no
+ * template name: the employee's own page shows the same.
  */
 final class AccountSignatures
 {
     /**
      * @param  User|null  $admin  who may be led to the template; null for the employee themselves
-     * @return array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string}|null}|null, images_public: bool}
+     * @return array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string, method: string}|null}|null, images_public: bool}
      */
     public static function of(Account $account, ?User $admin = null): array
     {
@@ -29,7 +29,7 @@ final class AccountSignatures
      * loaded before.
      *
      * @param  Collection<int, Account>  $accounts
-     * @return array<int, array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string}|null}|null, images_public: bool}> by the account's id
+     * @return array<int, array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string, method: string}|null}|null, images_public: bool}> by the account's id
      */
     public static function all(Collection $accounts, ?User $admin = null): array
     {
@@ -42,7 +42,7 @@ final class AccountSignatures
     }
 
     /**
-     * @return array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string}|null}|null, images_public: bool}
+     * @return array{email: string, signatures: list<array{locale: string, native: string, dir: string, html: string}>, reason: array{text: string, action: array{label: string, url: string, method: string}|null}|null, images_public: bool}
      */
     private static function row(Account $account, ?SignatureSource $source, ?User $admin): array
     {
@@ -60,7 +60,11 @@ final class AccountSignatures
         return [
             'email' => $account->email,
             'signatures' => $signatures,
-            'reason' => $source === null ? null : self::reason($source, $admin),
+            'reason' => match (true) {
+                $source !== null => self::reason($source, $admin),
+                $account->signature_failed_at !== null || array_diff($account->signatureLocales(), array_column($signatures, 'locale')) !== [] => self::failed($account, $admin, stored: true),
+                default => null,
+            },
             'images_public' => PublicAddress::isPublic(),
         ];
     }
@@ -68,14 +72,14 @@ final class AccountSignatures
     /**
      * Why an account has no signature, in the words of whoever reads it, and where to mend it.
      *
-     * @return array{text: string, action: array{label: string, url: string}|null}
+     * @return array{text: string, action: array{label: string, url: string, method: string}|null}
      */
     private static function reason(SignatureSource $source, ?User $admin): array
     {
         $account = $source->account;
 
         if ($source->isAllowed() && $source->template() !== null) {
-            return self::because(__('The signature is being prepared. Reload the page in a moment.'));
+            return self::failed($account, $admin);
         }
 
         if ($account->status === AccountStatus::SUSPENDED || $account->status === AccountStatus::DELETED_ON_SERVER) {
@@ -96,26 +100,46 @@ final class AccountSignatures
     }
 
     /**
+     * There should be one and it could not be drawn, or what is stored could not be brought up to
+     * date. Whoever may publish tries again; anyone else is told whom to tell.
+     *
+     * @return array{text: string, action: array{label: string, url: string, method: string}|null}
+     */
+    private static function failed(Account $account, ?User $admin, bool $stored = false): array
+    {
+        $canRetry = $admin?->can('Signature Template Publish') === true;
+
+        $text = match (true) {
+            ! $stored && $canRetry => __('The signature could not be prepared.'),
+            ! $stored => __('The signature could not be prepared. Tell whoever manages the signatures in your company.'),
+            $canRetry => __('The last changes could not be put in this signature.'),
+            default => __('The last changes could not be put in this signature. Tell whoever manages the signatures in your company.'),
+        };
+
+        return self::because($text, $canRetry ? ['label' => __('Try again'), 'url' => route('signatures.render', $account), 'method' => 'post'] : null);
+    }
+
+    /**
      * The company's own draft to finish, or a new signature, for whoever may do it.
      *
-     * @return array{label: string, url: string}|null
+     * @return array{label: string, url: string, method: string}|null
      */
     private static function action(SignatureSource $source, User $admin): ?array
     {
         $draft = $source->companyTemplate();
 
         if ($draft !== null && $admin->can('Signature Template View') && $admin->can('Signature Template Publish') && $admin->can('publish', $draft)) {
-            return ['label' => __('Finish and publish it'), 'url' => route('templates.edit', $draft)];
+            return ['label' => __('Finish and publish it'), 'url' => route('templates.edit', $draft), 'method' => 'get'];
         }
 
         return $admin->can('Signature Template Create')
-            ? ['label' => __('Create the signature'), 'url' => route('templates.add', ['company' => $source->company->id])]
+            ? ['label' => __('Create the signature'), 'url' => route('templates.add', ['company' => $source->company->id]), 'method' => 'get']
             : null;
     }
 
     /**
-     * @param  array{label: string, url: string}|null  $action
-     * @return array{text: string, action: array{label: string, url: string}|null}
+     * @param  array{label: string, url: string, method: string}|null  $action
+     * @return array{text: string, action: array{label: string, url: string, method: string}|null}
      */
     private static function because(string $text, ?array $action = null): array
     {

@@ -2,6 +2,7 @@
 
 namespace Modules\Signature\Jobs;
 
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -13,12 +14,14 @@ use Modules\Signature\Services\SignatureRenderer;
 use Modules\Signature\Support\SignatureData;
 use Modules\Signature\Support\SignatureSettings;
 use Modules\Signature\Support\SignatureSource;
+use Throwable;
 
 /**
  * Draws the signatures of one mail account, one for each of its languages, and stores them; takes
  * them away when none should be there. It reads everything again when it runs, so what is stored is
  * the latest of whatever changed meanwhile. Dispatched by PendingSignatures after the save is
  * committed. One waiting job per account is enough; a change that comes while it runs gets its own.
+ * When it cannot, the account says so (`signature_failed_at`) until it is drawn.
  */
 class RenderSignatures implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
@@ -47,6 +50,10 @@ class RenderSignatures implements ShouldBeUniqueUntilProcessing, ShouldQueue
                 return;
             }
 
+            if ($account->signature_failed_at !== null) {
+                $this->markFailed(null);
+            }
+
             $source = SignatureSource::of($account);
             $version = $source->isAllowed() ? $source->template()?->currentVersion : null;
             $locales = $version === null ? [] : $account->signatureLocales();
@@ -72,5 +79,21 @@ class RenderSignatures implements ShouldBeUniqueUntilProcessing, ShouldQueue
                 }
             }
         });
+    }
+
+    /**
+     * After the last try. Whatever was stored before is still there, and no longer up to date.
+     */
+    public function failed(?Throwable $exception): void
+    {
+        $this->markFailed(now());
+    }
+
+    /**
+     * Straight to the row: no audit entry, no event, no new `updated_at`.
+     */
+    private function markFailed(?CarbonInterface $at): void
+    {
+        DB::table(config('mail.table_prefix') . 'accounts')->where('id', $this->accountId)->update(['signature_failed_at' => $at]);
     }
 }
