@@ -3,10 +3,13 @@
 namespace Tests\Feature\Signature;
 
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Modules\Company\Entities\Company;
 use Modules\Employee\Entities\Employee;
 use Tests\Concerns\MakesSignatures;
 use Tests\DatabaseTestCase;
@@ -132,6 +135,49 @@ class SignatureImageTest extends DatabaseTestCase
         $url = $deleted->signaturePhotoUrl('square');
         $deleted->delete();
         $this->assertSame(1, imagesx($this->image($this->get($url)->assertOk())));
+    }
+
+    /**
+     * The folder of the photo's sizes may be gone (a restored backup, a cleaned disk): it is made again.
+     */
+    public function test_a_missing_conversions_folder_is_made_again(): void
+    {
+        $employee = $this->employeeWithPhoto([200, 30, 30]);
+        $this->assertTrue(File::deleteDirectory(dirname(Employee::signaturePhotoFile($employee->getFirstMedia('photo'), 'round'))));
+
+        $this->assertSame(176, imagesx($this->image($this->get($employee->signaturePhotoUrl('round'))->assertOk())));
+        $this->assertFileExists(Employee::signaturePhotoFile($employee->getFirstMedia('photo'), 'round'));
+    }
+
+    /**
+     * Two requests make the token at once. Inside a transaction (the job that draws) MySQL keeps
+     * showing the row as it was when the transaction began: without a token, though the other request
+     * has saved one. Two real connections, and a company saved for both to see.
+     */
+    public function test_of_two_tokens_made_at_once_the_first_one_wins(): void
+    {
+        $default = DB::getDefaultConnection();
+        config(['database.connections.first' => config("database.connections.{$default}"), 'database.connections.second' => config("database.connections.{$default}")]);
+        $table = (new Company)->getTable();
+        $id = DB::connection('first')->table($table)->insertGetId(['slug' => 'race-'.Str::lower(Str::random(8))]);
+
+        try {
+            DB::setDefaultConnection('second');
+            DB::beginTransaction();
+            $company = Company::withoutGlobalScopes()->findOrFail($id);
+            $this->assertNull($company->signature_token);
+
+            DB::connection('first')->table($table)->where('id', $id)->update(['signature_token' => 'saved-first']);
+
+            $this->assertSame('saved-first', (fn () => $this->signatureToken())->call($company));
+            $this->assertSame('saved-first', $company->signature_token);
+        } finally {
+            DB::rollBack();
+            DB::setDefaultConnection($default);
+            DB::connection('first')->table($table)->where('id', $id)->delete();
+            DB::purge('first');
+            DB::purge('second');
+        }
     }
 
     public function test_old_signature_conversion_needs_a_signature(): void

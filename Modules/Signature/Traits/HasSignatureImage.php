@@ -15,7 +15,8 @@ trait HasSignatureImage
 {
     /**
      * The token, made the first time it is needed. Written straight to the row: no audit entry, no
-     * event, and of two requests making it at once the first one wins.
+     * event, and of two requests making it at once the first one wins. Read back with a lock: inside
+     * a transaction a plain read still shows the row as it was before the other request saved.
      */
     protected function signatureToken(): string
     {
@@ -24,7 +25,7 @@ trait HasSignatureImage
 
             (clone $row)->whereNull('signature_token')->update(['signature_token' => Str::random(40)]);
 
-            $this->signature_token = $row->value('signature_token');
+            $this->signature_token = $row->lockForUpdate()->value('signature_token');
             $this->syncOriginalAttribute('signature_token');
         }
 
