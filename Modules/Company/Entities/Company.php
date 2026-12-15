@@ -1,0 +1,111 @@
+<?php
+
+namespace Modules\Company\Entities;
+
+use Astrotomic\Translatable\Contracts\Translatable as TranslatableContract;
+use Astrotomic\Translatable\Translatable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Company\Enums\CompanyStatus;
+use Modules\Core\Entities\User;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+
+class Company extends Model implements TranslatableContract, HasMedia
+{
+    use HasFactory;
+    use InteractsWithMedia;
+    use Translatable;
+    use SoftDeletes;
+    use LogsActivity;
+
+    public function __construct(array $attributes = [])
+    {
+        parent::__construct($attributes);
+
+        $this->setTable(config('company.table_prefix') . 'companies');
+    }
+
+    /**
+     * The attributes that are mass assignable.
+     */
+    protected $fillable = [
+        'slug',
+        'website',
+        'primary_color',
+        'secondary_color',
+        'phone',
+        'profile_approval_required',
+        'status',
+        'created_by',
+    ];
+
+    /**
+     * Defaults as in the migration, so a new model knows them before it is saved.
+     */
+    protected $attributes = [
+        'primary_color' => '#1B2A5E',
+        'secondary_color' => '#A88433',
+        'profile_approval_required' => true,
+        'status' => 1,
+    ];
+
+    protected $casts = [
+        'status' => CompanyStatus::class,
+        'profile_approval_required' => 'boolean',
+    ];
+
+    public $translatedAttributes = [
+        'name',
+        'legal_name',
+        'address',
+        'description',
+    ];
+
+    public $useTranslationFallback = true;
+
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logOnly($this->getFillable()) // تسجيل الحقول القابلة للتعبئة فقط
+            ->logOnlyDirty() // تسجيل الحقول المُعدّلة فقط
+            ->dontLogEmptyChanges() // عدم حفظ سجلات فارغة
+            ->setDescriptionForEvent(fn (string $eventName) => "This model has been {$eventName} and value ")
+            ->useLogName(class_basename($this));
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The staff who may manage this company (Super Admins need no row: they reach every company).
+     */
+    public function users(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, config('company.table_prefix') . 'company_user')->withTimestamps();
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === CompanyStatus::ACTIVE;
+    }
+
+    public function registerMediaCollections(): void
+    {
+        // SVG مستبعد: قد يحمل سكربتات
+        $this->addMediaCollection('logo')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+
+        $this->addMediaCollection('favicon')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+}
