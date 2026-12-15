@@ -84,6 +84,9 @@ class rcube_user
     public static $identities  = [];
     public static $writes      = [];
 
+    /** Writes the "database" refuses without a word, as the real one does: 'prefs', 'update', ... */
+    public static $broken = [];
+
     public $ID;
     public $data;
     public $prefs;
@@ -92,6 +95,10 @@ class rcube_user
     {
         $this->ID   = $id;
         $this->data = ['username' => 'name@example.com', 'preferences' => self::$preferences[$id] ?? null];
+
+        if ($id && !isset(self::$preferences[$id])) {
+            self::$preferences[$id] = null;
+        }
     }
 
     public function get_username($part = null)
@@ -116,8 +123,13 @@ class rcube_user
             return $value !== null;
         });
 
-        $this->data['preferences'] = self::$preferences[$this->ID] = serialize($this->prefs);
-        self::$writes[]            = 'prefs';
+        $this->data['preferences'] = serialize($this->prefs);
+
+        // Roundcube says true whatever the database did (affected_rows() is never false).
+        if (!in_array('prefs', self::$broken)) {
+            self::$preferences[$this->ID] = $this->data['preferences'];
+            self::$writes[]               = 'prefs';
+        }
 
         return true;
     }
@@ -135,8 +147,17 @@ class rcube_user
         return $rows;
     }
 
+    public function get_identity($id)
+    {
+        return self::$identities[(int) $id] ?? null;
+    }
+
     public function update_identity($id, $data)
     {
+        if (in_array('update', self::$broken)) {
+            return false;
+        }
+
         self::$writes[] = "update $id";
 
         if ((self::$identities[$id]['user_id'] ?? null) !== $this->ID) {
@@ -160,6 +181,10 @@ class rcube_user
 
     public function delete_identity($id)
     {
+        if (in_array('delete', self::$broken)) {
+            return false;
+        }
+
         self::$writes[] = "delete $id";
 
         if (count($this->list_identities()) <= 1) {
@@ -207,6 +232,14 @@ abstract class rcube_plugin
         if ($load = rcube::get_instance()->config->get('load_config_stub')) {
             $load();
         }
+    }
+}
+
+class rcube_utils
+{
+    public static function idn_to_ascii($email)
+    {
+        return $email;
     }
 }
 

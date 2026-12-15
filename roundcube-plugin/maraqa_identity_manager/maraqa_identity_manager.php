@@ -33,12 +33,15 @@ class maraqa_identity_manager extends rcube_plugin
         $this->add_hook('login_after', [$this, 'login_after']);
         $this->add_hook('ready', [$this, 'ready']);
         $this->add_hook('identity_form', [$this, 'identity_form']);
+        $this->add_hook('identity_create', [$this, 'identity_create']);
         $this->add_hook('identity_update', [$this, 'identity_update']);
         $this->add_hook('identity_delete', [$this, 'identity_delete']);
+        $this->add_hook('preferences_update', [$this, 'preferences_update']);
     }
 
     /**
-     * Is the plugin set up, and for this mailbox? Also asked by bin/restore.php.
+     * Is the plugin set up, and for this mailbox? Also asked by bin/restore.php. Everyone only when the
+     * list says '*': an empty or missing list is nobody, so a slip never reaches all the mailboxes.
      *
      * @param rcube_config $config  Roundcube's configuration with the plugin's own loaded
      * @param string       $mailbox Address in lower case
@@ -54,9 +57,9 @@ class maraqa_identity_manager extends rcube_plugin
             return false;
         }
 
-        $only = array_filter(array_map('trim', (array) $config->get('maraqa_identity_manager_only', [])));
+        $only = array_map('trim', array_filter((array) $config->get('maraqa_identity_manager_only'), 'is_string'));
 
-        return empty($only) || in_array($mailbox, array_map('mb_strtolower', $only), true);
+        return in_array('*', $only, true) || in_array($mailbox, array_map('mb_strtolower', $only), true);
     }
 
     /**
@@ -125,9 +128,10 @@ class maraqa_identity_manager extends rcube_plugin
 
             $form = $args['form'];
 
-            foreach (['name', 'organization'] as $field) {
+            // The address is sent with the form: without it Roundcube refuses to save.
+            foreach (['name' => 'disabled', 'organization' => 'disabled', 'email' => 'readonly'] as $field => $attribute) {
                 if (isset($form['addressing']['content'][$field])) {
-                    $form['addressing']['content'][$field]['disabled'] = true;
+                    $form['addressing']['content'][$field][$attribute] = true;
                 }
             }
 
@@ -147,19 +151,37 @@ class maraqa_identity_manager extends rcube_plugin
     }
 
     /**
-     * Saving an identity: the form is not trusted, what is locked keeps its stored value.
+     * A new identity: while locked, none for the mailbox's own address. Others are free.
+     */
+    public function identity_create($args)
+    {
+        $this->guard(function () use (&$args) {
+            if ($this->is_for_mailbox($args['record']) && $this->identities()->is_locked()) {
+                $args = $this->refuse($args, 'lockedaddress');
+            }
+        });
+
+        return $args;
+    }
+
+    /**
+     * Saving an identity: the form is not trusted, what is locked keeps its stored value, and no other
+     * identity takes the mailbox's address.
      */
     public function identity_update($args)
     {
         $this->guard(function () use (&$args) {
             $identity = $this->locked_identity($args['id']);
 
-            if ($identity === null) {
-                return;
+            if ($identity !== null) {
+                foreach (array_merge(maraqa_identity_sync::FIELDS, ['email']) as $field) {
+                    $args['record'][$field] = $identity[$field];
+                }
             }
-
-            foreach (maraqa_identity_sync::FIELDS as $field) {
-                $args['record'][$field] = $identity[$field];
+            else if ($this->is_for_mailbox($args['record']) && $this->identities()->is_locked()
+                && !$this->is_for_mailbox($this->rcmail->user->get_identity($args['id']))
+            ) {
+                $args = $this->refuse($args, 'lockedaddress');
             }
         });
 
@@ -174,11 +196,7 @@ class maraqa_identity_manager extends rcube_plugin
         $this->guard(function () use (&$args) {
             foreach (explode(',', (string) $args['id']) as $id) {
                 if ($this->locked_identity($id) !== null) {
-                    $this->add_texts('localization/');
-
-                    $args['abort']   = true;
-                    $args['result']  = false;
-                    $args['message'] = $this->gettext('lockeddelete');
+                    $args = $this->refuse($args, 'lockeddelete');
                 }
             }
         });
@@ -187,32 +205,49 @@ class maraqa_identity_manager extends rcube_plugin
     }
 
     /**
+     * Roundcube writes all the preferences at once. A request that began before our last change would
+     * put back the older copy it read, and the record of the old signatures with it.
+     */
+    public function preferences_update($args)
+    {
+        $this->guard(function () use (&$args) {
+            if (!array_key_exists(self::STATE, $args['prefs']) && $this->is_active()) {
+                $args['prefs'][self::STATE] = $this->identities()->stored_state();
+            }
+        });
+
+        return $args;
+    }
+
+    /**
+     * The answer of a hook that stops what the user asked for, with the reason.
+     */
+    private function refuse($args, $message)
+    {
+        $this->add_texts('localization/');
+
+        return ['abort' => true, 'result' => false, 'message' => $this->gettext($message)] + $args;
+    }
+
+    /**
      * Runs a part of the plugin so that nothing it does can stop Roundcube.
      */
     private function guard($callback)
     {
-        $level = ob_get_level();
-
         try {
             $callback();
         }
         catch (Throwable $e) {
-            // A configuration file with a mistake in it leaves Roundcube's output buffer open.
-            while (ob_get_level() > $level) {
-                ob_end_clean();
-            }
-
-            $this->log($e);
+            $this->log($e, get_class($e) . ': ' . $e->getMessage());
         }
     }
 
     /**
      * Writes a failure to Roundcube's error log, without the secret.
      */
-    private function log($e)
+    private function log($e, $message)
     {
-        $message = get_class($e) . ': ' . $e->getMessage();
-        $secret  = $this->rcmail->config->get('maraqa_identity_manager_secret');
+        $secret = $this->rcmail->config->get('maraqa_identity_manager_secret');
 
         if (is_string($secret) && trim($secret) !== '') {
             $message = str_replace(trim($secret), '***', $message);
@@ -232,18 +267,63 @@ class maraqa_identity_manager extends rcube_plugin
      */
     private function is_active()
     {
+        $user = $this->rcmail->user;
+
+        // Asked again later: the preferences may be saved while the user is still signing in.
+        if (!$user || !$user->ID) {
+            return false;
+        }
+
         if ($this->active === null) {
-            $this->active = false;
+            $mailbox = self::mailbox($user);
 
-            $this->load_config();
-
-            $user    = $this->rcmail->user;
-            $mailbox = $user && $user->ID ? self::mailbox($user) : null;
-
-            $this->active = $mailbox !== null && self::covers($this->rcmail->config, $mailbox);
+            $this->active = $mailbox !== null && $this->load_settings() && self::covers($this->rcmail->config, $mailbox);
         }
 
         return $this->active;
+    }
+
+    /**
+     * Loads the plugin's configuration. PHP's own message about a mistake in it can hold the secret
+     * (one without its quotes is an "Undefined constant"), so only its kind and line are written, and
+     * once in a session.
+     *
+     * @return bool False when there is a mistake in it
+     */
+    private function load_settings()
+    {
+        $level = ob_get_level();
+
+        set_error_handler(function ($type, $message, $file, $line) {
+            if (error_reporting() & $type & ~(E_DEPRECATED | E_USER_DEPRECATED)) {
+                throw new ErrorException('', 0, $type, $file, $line);
+            }
+
+            return true;
+        });
+
+        try {
+            $this->load_config();
+        }
+        catch (Throwable $e) {
+            if (empty($_SESSION[self::STATE . '_mistake'])) {
+                $_SESSION[self::STATE . '_mistake'] = true;
+
+                $this->log($e, 'a mistake in the configuration file (' . get_class($e) . ')');
+            }
+
+            return false;
+        }
+        finally {
+            restore_error_handler();
+
+            // Roundcube's output buffer stays open after a mistake.
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -298,8 +378,9 @@ class maraqa_identity_manager extends rcube_plugin
 
     /**
      * An HTML signature shows its layout only in an HTML message. Roundcube writes plain text unless
-     * told otherwise, so for a managed user who never chose, HTML becomes the default. Nothing is
-     * saved, and "never" chosen in the settings is saved by Roundcube and wins from then on.
+     * told otherwise, so HTML becomes the default for a user who never chose and has a signature from
+     * the platform, also after the platform let the mailbox go. Nothing is saved, and "never" chosen
+     * in the settings is saved by Roundcube and wins from then on.
      */
     private function compose_in_html()
     {
@@ -314,7 +395,7 @@ class maraqa_identity_manager extends rcube_plugin
 
         $prefs = $this->rcmail->user->get_prefs();
 
-        if (!isset($prefs['htmleditor']) && !empty($prefs[self::STATE]['managed'])) {
+        if (!isset($prefs['htmleditor']) && !empty($prefs[self::STATE]) && $this->identities()->in_html()) {
             $config->set('htmleditor', 1);
         }
     }
@@ -327,6 +408,15 @@ class maraqa_identity_manager extends rcube_plugin
     private function locked_identity($id)
     {
         return $this->is_active() ? $this->identities()->locked((int) $id) : null;
+    }
+
+    /**
+     * Is the identity for the mailbox's own address?
+     */
+    private function is_for_mailbox($identity)
+    {
+        return $this->is_active() && isset($identity['email'])
+            && mb_strtolower(trim(rcube_utils::idn_to_ascii(trim($identity['email'])))) === self::mailbox($this->rcmail->user);
     }
 
     /**

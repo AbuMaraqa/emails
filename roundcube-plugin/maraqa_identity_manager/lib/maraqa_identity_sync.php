@@ -11,7 +11,8 @@
  *   default     Language of the default identity
  *   identities  id => [locale, created]: created is true for one the plugin added
  *   delivered   locale => fingerprint of what was written last
- *   original    id => what the identity had before the plugin's first change
+ *   original    id => what the identity had before the plugin's first change, null when that is not known
+ *   standard    Was the user's default identity one of ours the last time?
  */
 class maraqa_identity_sync
 {
@@ -67,37 +68,68 @@ class maraqa_identity_sync
     }
 
     /**
-     * Puts back what the identities had before the plugin, and forgets about them. For the command
-     * line: the user is not signed in.
+     * Puts back what the identities had before the plugin, then forgets about them. For the command
+     * line: the user is not signed in. The state is the only copy of the old signatures, so it goes
+     * last, and a failure before that leaves it for another try.
      *
-     * @return bool False when there was nothing to put back
+     * @return array|null How many were put back, and how many have nothing to go back to. Null when
+     *                    the plugin has no record of this user
+     *
+     * @throws RuntimeException When something could not be written
      */
     public function restore()
     {
         $state = $this->state();
 
         if (!$state['identities'] && !$state['original']) {
-            return false;
+            return null;
         }
 
-        $own      = $this->own_identities();
-        $standard = $this->standard_id();
+        $done = ['restored' => 0, 'unknown' => 0];
 
-        foreach (array_intersect_key($state['original'], $own) as $id => $original) {
-            $this->user->update_identity($id, array_intersect_key($original, array_flip(self::FIELDS)));
+        foreach ($this->own_identities() as $id => $identity) {
+            $original = $state['original'][$id] ?? null;
 
-            if ($original['standard'] && ($standard === null || isset($state['identities'][$standard]))) {
-                $this->user->set_default($id);
+            if ($original !== null) {
+                $record = array_intersect_key($original, array_flip(self::FIELDS));
+
+                if (!$this->holds($identity, $record) && !$this->user->update_identity($id, $record)) {
+                    throw new RuntimeException("Identity $id could not be put back");
+                }
+
+                if ($original['standard'] && $this->is_ours_or_none($this->standard_id(), $state)) {
+                    $this->set_default($id);
+                }
+
+                $done['restored']++;
+            }
+            else if (isset($state['identities'][$id]) && !$state['identities'][$id]['created']) {
+                $done['unknown']++;
             }
         }
 
-        foreach (array_intersect_key($state['identities'], $own) as $id => $identity) {
-            if ($identity['created']) {
-                $this->user->delete_identity($id);
+        foreach (array_intersect_key($this->own_identities(), $state['identities']) as $id => $identity) {
+            if (!$state['identities'][$id]['created']) {
+                continue;
+            }
+
+            // Roundcube never deletes the last identity of a user: that one stays as it is.
+            if (count($this->user->list_identities()) === 1) {
+                $done['unknown']++;
+            }
+            else if (!$this->user->delete_identity($id)) {
+                throw new RuntimeException("Identity $id could not be removed");
             }
         }
 
-        return $this->user->save_prefs([self::STATE => null], true);
+        $this->refresh();
+        $this->user->save_prefs([self::STATE => null], true);
+
+        if ($this->stored_state() !== null) {
+            throw new RuntimeException('The signatures are back, but the preferences could not be saved');
+        }
+
+        return $done;
     }
 
     /**
@@ -114,6 +146,54 @@ class maraqa_identity_sync
         }
 
         return $this->own_identities()[$id] ?? null;
+    }
+
+    /**
+     * May nobody else write in the mailbox's name with a signature of their own?
+     *
+     * @return bool
+     */
+    public function is_locked()
+    {
+        $state = $this->state();
+
+        return $state['managed'] && $state['locked'];
+    }
+
+    /**
+     * The state as the database has it now, not as this request read it.
+     *
+     * @return array|null
+     */
+    public function stored_state()
+    {
+        $prefs = $this->stored_preferences();
+        $prefs = $prefs ? unserialize($prefs) : null;
+
+        return is_array($prefs) && isset($prefs[self::STATE]) ? $prefs[self::STATE] : null;
+    }
+
+    /**
+     * Does one of our identities still carry its signature in HTML? What the employee changed in it
+     * does not matter: Roundcube's editor rewrites the HTML on every save.
+     *
+     * @return bool
+     */
+    public function in_html()
+    {
+        $state = $this->state();
+
+        if ($state['managed']) {
+            return true;
+        }
+
+        foreach (array_intersect_key($this->own_identities(), $state['identities']) as $identity) {
+            if ($identity['html_signature'] && trim((string) $identity['signature']) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -134,75 +214,70 @@ class maraqa_identity_sync
      */
     private function write($answer)
     {
-        $before = $this->state();
-        $own    = $this->own_identities();
-        $wanted = array_column($answer['identities'], null, 'locale');
-        $first  = $answer['identities'][0]['locale'];
-        $added  = false;
+        $before  = $this->state();
+        $own     = $this->own_identities();
+        $first   = $answer['identities'][0]['locale'];
+        $records = [];
+        $prints  = [];
+        $added   = false;
+
+        foreach ($answer['identities'] as $identity) {
+            $prints[$identity['locale']]  = hash('sha256', json_encode([$identity['name'], $identity['organization'], $identity['hash']]));
+            $records[$identity['locale']] = [
+                'name'           => $identity['name'],
+                'organization'   => $identity['organization'],
+                'signature'      => $this->wash($identity['html']),
+                'html_signature' => 1,
+            ];
+        }
 
         // One that is gone, or that the employee gave another address, is not ours any more.
         $state = [
             'managed'    => true,
             'locked'     => $answer['locked'],
             'identities' => array_intersect_key($before['identities'], $own),
-            'delivered'  => array_intersect_key($before['delivered'], $wanted),
+            'delivered'  => array_intersect_key($before['delivered'], $records),
         ] + $before;
 
-        $places = $this->places($state['identities'], $wanted, $first);
+        $places = $this->places($state['identities'], $records, $first);
+        $base   = $this->adopt($own, $records, $places, $state);
 
-        foreach ($wanted as $locale => $identity) {
-            $print   = hash('sha256', json_encode([$identity['name'], $identity['organization'], $identity['hash']]));
-            $changed = !isset($state['delivered'][$locale]) || $state['delivered'][$locale] !== $print;
+        foreach ($records as $locale => $record) {
+            $changed = !isset($state['delivered'][$locale]) || $state['delivered'][$locale] !== $prints[$locale];
             $id      = $places[$locale] ?? null;
-            $record  = [
-                'name'           => $identity['name'],
-                'organization'   => $identity['organization'],
-                'signature'      => $this->wash($identity['html']),
-                'html_signature' => 1,
-            ];
 
             // The employee removed it: it comes back only with something new, or when locked.
             if ($id === null && !$changed && !$answer['locked']) {
                 continue;
             }
 
-            // The first time, the identity the employee already has gets the default language.
-            if ($id === null && $locale === $first && !$state['identities'] && $own) {
-                $id = key($own);
+            // The identity the employee already has gets the first language that has none.
+            if ($id === null && $base !== null && !in_array($base, $places)) {
+                $id = $base;
             }
 
             if ($id === null) {
-                $id = $this->user->insert_identity($record + ['email' => $this->mailbox, 'standard' => 0]);
-
-                if (!$id) {
-                    throw new RuntimeException("The identity in \"$locale\" could not be added");
-                }
-
-                $added = true;
+                $places[$locale] = $this->add($locale, $record, $prints[$locale], $state);
+                $added           = true;
+                continue;
             }
-            else {
-                $mine = isset($state['identities'][$id]) && $state['identities'][$id]['locale'] === $locale;
 
-                if (($changed || !$mine || $answer['locked']) && !$this->holds($own[$id], $record)) {
-                    $this->remember($own[$id], $state);
+            $mine = isset($state['identities'][$id]) && $state['identities'][$id]['locale'] === $locale;
 
-                    if (!$this->user->update_identity($id, $record)) {
-                        throw new RuntimeException("The identity in \"$locale\" could not be saved");
-                    }
+            if (($changed || !$mine || $answer['locked']) && !$this->holds($own[$id], $record)) {
+                $this->remember($own[$id], $state);
+
+                if (!$this->user->update_identity($id, $record)) {
+                    throw new RuntimeException("The identity in \"$locale\" could not be saved");
                 }
             }
 
             $places[$locale]             = $id;
-            $state['delivered'][$locale] = $print;
+            $state['delivered'][$locale] = $prints[$locale];
             $state['identities'][$id]    = [
                 'locale'  => $locale,
-                'created' => !isset($own[$id]) || !empty($state['identities'][$id]['created']),
+                'created' => !empty($state['identities'][$id]['created']),
             ];
-
-            // Saved at once: an identity we added and then forgot would be added again.
-            if (!isset($own[$id])) {
-                $this->save($state);
-            }
         }
 
         // What we added for a language that is gone. The employee's own identity is never removed.
@@ -218,10 +293,87 @@ class maraqa_identity_sync
 
         $state['identities'] = array_diff_key($state['identities'], $left);
         $state['default']    = $first;
+        $state['standard']   = isset($state['identities'][$this->standard_id()]);
 
         if ($state !== $before) {
             $this->save($state);
         }
+    }
+
+    /**
+     * Adds an identity and writes down that it is ours, or leaves nothing behind.
+     *
+     * @return int Its id
+     */
+    private function add($locale, $record, $print, &$state)
+    {
+        $id = $this->user->insert_identity($record + ['email' => $this->mailbox, 'standard' => 0]);
+
+        if (!$id) {
+            throw new RuntimeException("The identity in \"$locale\" could not be added");
+        }
+
+        $state['identities'][$id]    = ['locale' => $locale, 'created' => true];
+        $state['delivered'][$locale] = $print;
+
+        try {
+            $this->save($state);
+        }
+        catch (Throwable $e) {
+            // An identity we added and then forgot would be added again every time.
+            $this->user->delete_identity($id);
+
+            throw $e;
+        }
+
+        return $id;
+    }
+
+    /**
+     * Takes up what is already there before anything is added. An identity that says exactly what we
+     * would write is ours from a time whose record is lost. Roundcube writes all the preferences at
+     * once, so another request, or a restored database, can take that record away.
+     *
+     * @return int|null The employee's own identity when none is known yet
+     */
+    private function adopt($own, $records, &$places, &$state)
+    {
+        $is_new  = !$state['identities'];
+        $adopted = [];
+
+        foreach (array_diff_key($records, $places) as $locale => $record) {
+            foreach (array_diff_key($own, $state['identities'], array_flip($adopted)) as $id => $identity) {
+                if ($this->holds($identity, $record)) {
+                    $places[$locale] = $adopted[$locale] = $id;
+                    break;
+                }
+            }
+        }
+
+        $base = $is_new && $own ? key($own) : null;
+
+        if ($is_new && $adopted) {
+            // The employee's own is older than any we added.
+            $base  = min($adopted);
+            $older = array_filter(array_keys($own), function ($id) use ($base) {
+                return $id < $base;
+            });
+
+            if ($older && count($places) < count($records)) {
+                $base = reset($older);
+            }
+        }
+
+        foreach ($adopted as $locale => $id) {
+            $state['identities'][$id] = ['locale' => $locale, 'created' => $id !== $base];
+
+            if ($id === $base) {
+                // What it had before us went with the record: a restore has to say so.
+                $state['original'] += [$id => null];
+            }
+        }
+
+        return $base;
     }
 
     /**
@@ -251,9 +403,9 @@ class maraqa_identity_sync
     }
 
     /**
-     * Makes the default language's identity the default one: only when we added an identity, the
-     * platform's default changed or the default one is leaving, and never in place of an identity
-     * that is the employee's.
+     * Makes the default language's identity the default one: when we added an identity, the platform's
+     * default changed or the default one is leaving, and never in place of an identity that is the
+     * employee's. While locked it is put back whenever it was ours before.
      */
     private function make_default($id, $reason, $left, $state)
     {
@@ -263,8 +415,25 @@ class maraqa_identity_sync
             return;
         }
 
-        if ($standard === null || (isset($state['identities'][$standard]) && ($reason || isset($left[$standard])))) {
-            $this->user->set_default($id);
+        $is_free = $this->is_ours_or_none($standard, $state);
+        $reason  = $reason || $standard === null || isset($left[$standard]);
+
+        if (($is_free && $reason) || ($state['locked'] && ($is_free || $state['standard']))) {
+            $this->set_default($id);
+        }
+    }
+
+    private function is_ours_or_none($id, $state)
+    {
+        return $id === null || isset($state['identities'][$id]);
+    }
+
+    private function set_default($id)
+    {
+        $this->user->set_default($id);
+
+        if ($this->standard_id() != $id) {
+            throw new RuntimeException('The default identity could not be set');
         }
     }
 
@@ -275,7 +444,7 @@ class maraqa_identity_sync
     {
         $id = $identity['identity_id'];
 
-        if (isset($state['original'][$id]) || !empty($state['identities'][$id]['created'])) {
+        if (array_key_exists($id, $state['original']) || !empty($state['identities'][$id]['created'])) {
             return;
         }
 
@@ -332,10 +501,13 @@ class maraqa_identity_sync
 
     /**
      * What Roundcube does to a signature typed in its own form: scripts and the like are removed.
+     * It leaves <link>, which would style the whole page or message around the signature.
      */
     private function wash($html)
     {
-        return rcmail_action_settings_index::wash_html($html);
+        $html = rcmail_action_settings_index::wash_html($html);
+
+        return preg_replace(['~<style\b.*?</style\s*>~is', '~</?(?:style|link|meta|base)\b[^>]*>~i'], '', $html);
     }
 
     private function state()
@@ -349,28 +521,40 @@ class maraqa_identity_sync
             'identities' => [],
             'delivered'  => [],
             'original'   => [],
+            'standard'   => false,
         ];
     }
 
     private function save($state)
     {
-        if (!$this->user->save_prefs([self::STATE => $state])) {
+        $this->refresh();
+        $this->user->save_prefs([self::STATE => $state]);
+
+        // save_prefs() says yes also when the database said no.
+        if ($this->stored_state() != $state) {
             throw new RuntimeException('The preferences could not be saved');
         }
     }
 
     /**
-     * Reads the preferences again: they were loaded before the platform answered, and another
-     * request may have written since.
+     * Reads the preferences again. They are written all at once, and were loaded before the platform
+     * answered: what another request saved since must not be lost.
      */
     private function refresh()
     {
-        $fresh = new rcube_user($this->user->ID);
+        $this->user->data['preferences'] = $this->stored_preferences();
+        $this->user->prefs               = null;
+    }
 
-        if ($fresh->ID) {
-            $this->user->data['preferences'] = $fresh->data['preferences'];
-            $this->user->prefs               = null;
+    private function stored_preferences()
+    {
+        $user = new rcube_user($this->user->ID);
+
+        if (!$user->ID) {
+            throw new RuntimeException('The user could not be read');
         }
+
+        return $user->data['preferences'];
     }
 
     /**

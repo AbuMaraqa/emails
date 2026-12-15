@@ -46,7 +46,7 @@ class maraqa_identity_client
      *               ['managed' => true, 'locked' => bool, 'identities' => [locale, name, organization, html, hash][]],
      *               the default identity first
      *
-     * @throws RuntimeException When there is no answer to rely on
+     * @throws RuntimeException When there is no answer to rely on. Its code is the HTTP status of a refusal
      */
     public function pull($mailbox)
     {
@@ -56,7 +56,7 @@ class maraqa_identity_client
         list($status, $answer) = $this->has_curl() ? $this->send_curl($body, $headers) : $this->send_guzzle($body, $headers);
 
         if ($status !== 200) {
-            throw new RuntimeException("The platform answered $status");
+            throw new RuntimeException("The platform answered $status", $status);
         }
 
         return $this->read($answer, $mailbox);

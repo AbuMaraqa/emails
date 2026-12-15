@@ -138,6 +138,8 @@ class ClientTest extends TestCase
         }
         catch (RuntimeException $e) {
             $this->assertStringContainsString($message, $e->getMessage());
+            // What the installer explains to the person who runs it.
+            $this->assertSame(is_numeric($message) ? (int) $message : 0, $e->getCode());
             $this->assertStringNotContainsString(self::SECRET, $e->getMessage());
         }
 

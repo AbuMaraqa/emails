@@ -1,10 +1,13 @@
 <?php
 
 /**
- * Puts back the names and signatures from before the plugin. Run on the server, as root or www-data:
+ * Puts back the names and signatures from before the plugin. install.sh restore runs it; by hand, as
+ * the web server's user and with its PHP:
  *
  *   php plugins/maraqa_identity_manager/bin/restore.php --user=name@example.com
  *   php plugins/maraqa_identity_manager/bin/restore.php --all
+ *
+ * Ends with 0 only when every mailbox asked for has its old signature again.
  *
  * A mailbox the plugin is still switched on for is skipped: it would get its signature again at the
  * next sign-in.
@@ -37,9 +40,17 @@ if (isset($options['all']) === ($wanted !== null)) {
 
 $rcube   = rcube::get_instance();
 $enabled = in_array('maraqa_identity_manager', (array) $rcube->config->get('plugins', []));
+$config  = __DIR__ . '/../config.inc.php';
 
-if (is_file(__DIR__ . '/../config.inc.php')) {
-    $rcube->config->load_from_file(realpath(__DIR__ . '/../config.inc.php'));
+try {
+    // PHP's own message about a mistake in the file may hold the secret.
+    if (is_file($config) && !$rcube->config->load_from_file(realpath($config))) {
+        throw new RuntimeException();
+    }
+}
+catch (Throwable $e) {
+    fwrite(STDERR, "تعذّرت قراءة إعداد الإضافة config.inc.php\n");
+    exit(1);
 }
 
 $db     = $rcube->get_dbh();
@@ -50,35 +61,58 @@ while ($row = $db->fetch_assoc($result)) {
     $ids[] = $row['user_id'];
 }
 
-$restored = $skipped = $failed = 0;
+$restored = $problems = 0;
 
 foreach ($ids as $id) {
     $user    = new rcube_user($id);
     $mailbox = maraqa_identity_manager::mailbox($user);
-    $prefs   = $user->get_prefs();
 
-    if ($mailbox === null || ($wanted !== null && $mailbox !== $wanted) || empty($prefs[maraqa_identity_sync::STATE])) {
+    if ($mailbox === null || ($wanted !== null && $mailbox !== $wanted)) {
+        continue;
+    }
+
+    $sync = new maraqa_identity_sync($user, $mailbox);
+
+    if ($sync->stored_state() === null) {
+        if ($wanted !== null) {
+            echo "$mailbox: لا توجد نسخة محفوظة. إما أن الإضافة لم تغيّر شيئًا في هذا البريد، وإما أن سجلّها ضاع.\n";
+            $problems++;
+        }
+
         continue;
     }
 
     if ($enabled && maraqa_identity_manager::covers($rcube->config, $mailbox)) {
-        echo "$mailbox: skipped, the plugin is still switched on for it\n";
-        $skipped++;
+        echo "$mailbox: لم يُستعَد، لأن الإضافة ما زالت تعمل له.\n";
+        $problems++;
         continue;
     }
 
     try {
-        $done = (new maraqa_identity_sync($user, $mailbox))->restore();
+        $done = $sync->restore();
     }
     catch (Throwable $e) {
-        fwrite(STDERR, "$mailbox: " . $e->getMessage() . "\n");
-        $done = false;
+        fwrite(STDERR, "$mailbox: لم يُستعَد، والنسخة المحفوظة باقية. السبب: " . $e->getMessage() . "\n");
+        $problems++;
+        continue;
     }
 
-    echo $mailbox . ($done ? ": restored\n" : ": not restored\n");
-    $done ? $restored++ : $failed++;
+    if ($done['restored'] > 0) {
+        echo "$mailbox: عاد الاسم والتوقيع القديمان.\n";
+        $restored++;
+    }
+
+    if ($done['unknown'] > 0) {
+        echo "$mailbox: بقي توقيع المنصة في هوية واحدة على الأقل، لأن الأصل غير محفوظ. غيّره من إعدادات البريد.\n";
+        $problems++;
+    }
 }
 
-echo "Restored: $restored, skipped: $skipped, failed: $failed\n";
+if ($wanted !== null && !$restored && !$problems) {
+    echo "$wanted: لم يدخل أحد بهذا البريد إلى Roundcube بعد.\n";
+    $problems++;
+}
 
-exit($skipped || $failed || ($wanted !== null && !$restored) ? 1 : 0);
+echo "استُعيد: {$restored}، ولم يُستعَد أو ينقصه شيء: {$problems}\n";
+
+exit($problems ? 1 : 0);

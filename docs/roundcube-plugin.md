@@ -1,9 +1,77 @@
 # Roundcube plugin: names and signatures
 
 `roundcube-plugin/maraqa_identity_manager` puts each mailbox's name, organization and signature in Roundcube, as the
-platform publishes them. Written for Roundcube 1.6.13 (PHP 7.3 to 8.4). How it talks to the platform: `docs/roundcube-api.md`.
+platform publishes them. `roundcube-plugin/install.sh` installs it and takes it out. Written for Roundcube 1.6 (checked
+on 1.6.13). How the two sides talk: `docs/roundcube-api.md`.
 
-## What it does
+## Install, one line for each step
+
+As root on the server. `P` is the platform's folder; type that line again in every new terminal.
+
+```bash
+P=/var/www/id_maraqatec_usr/data/www/id.maraqatech.com/emails
+```
+
+1. A new secret. Copy it: step 2 and step 4 ask for it.
+
+   ```bash
+   cd $P && runuser -u id_maraqatec_usr -- /opt/php84/bin/php artisan roundcube:secret
+   ```
+
+2. Put two lines in the platform's `.env` (save with Ctrl+O and Enter, leave with Ctrl+X):
+
+   ```bash
+   nano $P/.env
+   ```
+
+   ```
+   ROUNDCUBE_SECRET=the secret
+   ROUNDCUBE_ALLOWED_IPS=127.0.0.1,46.225.132.151
+   ```
+
+3. Let the platform read them, and draw the signatures again:
+
+   ```bash
+   cd $P && runuser -u id_maraqatec_usr -- /opt/php84/bin/php artisan optimize && runuser -u id_maraqatec_usr -- /opt/php84/bin/php artisan signatures:render
+   ```
+
+4. Try it on one mailbox whose signature is published. It asks for the secret, which does not show while you paste it:
+
+   ```bash
+   bash $P/roundcube-plugin/install.sh trial name@example.com
+   ```
+
+   Sign in to that mailbox, write a message to yourself and to a Gmail address, and look at both.
+
+5. One more mailbox, or everyone:
+
+   ```bash
+   bash $P/roundcube-plugin/install.sh add other@example.com
+   bash $P/roundcube-plugin/install.sh all
+   ```
+
+Each command ends with `=== تم ===` or with `=== لم يتم ===` and the reason. It checks everything before it changes
+anything: Roundcube's version, the PHP that really serves it, and that the platform answers for that mailbox. If the
+webmail's sign-in page does not answer as before after the change, everything goes back by itself.
+
+## Other commands
+
+| Command | What it does |
+|---|---|
+| `install.sh status` | Is it on, for whom, does the platform answer, the last failure. Changes nothing. |
+| `install.sh off` | The plugin is out, in one step. The signatures stay as they are. |
+| `install.sh restore name@example.com` | The name and signature from before the plugin. On a trial it also takes the mailbox off the list. |
+| `install.sh off`, then `install.sh restore --all` | The same for everyone. |
+
+Restore also removes the second identities the plugin added. What an employee wrote over a managed signature is lost. When
+the old signature is not known any more, it says so and leaves the mailbox as it is.
+
+## After FastPanel updates Roundcube
+
+Mail works either way. If `install.sh status` says the plugin is off or its folder is missing, run the last `trial`, `add`
+or `all` again: it puts back what is missing. The list and the secret are remembered in `/root/maraqa-roundcube-backup`.
+
+## What it does in the mailbox
 
 - It asks the platform after signing in, on the first page when the sign-in was not Roundcube's own form (FastPanel), and
   before composing when the last time is older than 10 minutes. After a failure it waits 10 minutes.
@@ -12,70 +80,22 @@ platform publishes them. Written for Roundcube 1.6.13 (PHP 7.3 to 8.4). How it t
 - Only identities whose address is the mailbox itself are changed. One language: the identity the employee has. Two: a
   second identity with the same address, to pick from while composing. A removed language removes only what the plugin added.
 - **Signature not locked**: what an employee changes by hand stays until something new is published for them, then it is
-  replaced. **Locked**: name, organization and signature are read-only, also for requests that do not come from the form.
+  replaced.
+- **Locked**: the name, address, organization and signature of that identity are read-only, no other identity can be
+  given the mailbox's address, and the default identity is put back. Identities for other addresses stay free.
 - A mailbox the platform no longer manages keeps its last signature, and the employee can edit it.
-- Managed users write in HTML unless they chose otherwise in Roundcube's settings. Roundcube does not record who chose
-  "never" before the plugin came, because that was its default: they choose it once more. It is kept from then on.
+- Whoever has a signature from the platform writes in HTML unless they chose otherwise in Roundcube's settings, as long as
+  that signature is there in HTML. Roundcube does not record who chose "never" before the plugin came, because that was
+  its default: they choose it once more, and it is kept from then on.
 
-## Install
+## What is where
 
-As root. `RC` is Roundcube's folder.
-
-1. On the platform: `php artisan roundcube:secret`, put `ROUNDCUBE_SECRET` and `ROUNDCUBE_ALLOWED_IPS` in `.env`, then
-   `php artisan optimize`.
-2. Copy the plugin and write its configuration:
-
-   ```bash
-   RC=/usr/share/fastpanel2-roundcube
-   cp -a "$RC/config/config.inc.php" /root/roundcube-config.before-maraqa.php
-   cp -r roundcube-plugin/maraqa_identity_manager "$RC/plugins/"
-   cd "$RC/plugins/maraqa_identity_manager"
-   cp config.inc.php.dist config.inc.php
-   nano config.inc.php        # the secret, and one mailbox in _only
-   php -l config.inc.php
-   chown -R www-data:www-data . && chmod 640 config.inc.php
-   ```
-
-3. Switch it on: one line at the end of `$RC/config/config.inc.php`, then `php -l` on that file too.
-
-   ```php
-   $config['plugins'][] = 'maraqa_identity_manager';
-   ```
-
-## Trial on one mailbox
-
-`$config['maraqa_identity_manager_only'] = ['name@example.com'];` in the plugin's `config.inc.php`. Nobody else is
-touched. Open that mailbox, write a message to yourself and to Gmail, and read `logs/errors.log`: nothing there should
-start with `maraqa_identity_manager`. For everyone: `= [];`. Whoever is signed in gets it on their next page.
-
-## Switch off
-
-Remove the line from `$RC/config/config.inc.php`. It takes effect at once, and the signatures stay as they are.
-
-## Restore the old names and signatures
-
-The first name, organization and signature of each identity are kept in the user's Roundcube preferences. Switch the
-plugin off first (or take the mailbox out of `_only`), or the mailbox is skipped:
-
-```bash
-php "$RC/plugins/maraqa_identity_manager/bin/restore.php" --user=name@example.com
-php "$RC/plugins/maraqa_identity_manager/bin/restore.php" --all
-```
-
-It also removes the second identities the plugin added. What an employee wrote over a managed signature is lost.
-It needs the plugin's folder, so restore before deleting it.
-
-## After FastPanel updates Roundcube
-
-The package may replace `config/config.inc.php` or `plugins/`. Nothing breaks: the signatures stay, they only stop
-being updated. Check both, and repeat steps 2 and 3 if one is missing:
-
-```bash
-grep maraqa "$RC/config/config.inc.php"; ls "$RC/plugins/maraqa_identity_manager/config.inc.php"
-```
-
-Keep a copy of the plugin's `config.inc.php` in `/root`, readable by root only. When the version of Roundcube is no longer
-1.6.x, try one mailbox with `_only` again before everyone.
+- The code: Roundcube's `plugins/maraqa_identity_manager`, owned by root. Its `config.inc.php` holds the secret, readable
+  by root and the web server's group only. An empty list of mailboxes is nobody; everyone is `['*']`.
+- Switched on by a marked block at the end of Roundcube's `config/config.inc.php`.
+- Before each change, in `/root/maraqa-roundcube-backup/<date>` (root only): that file, the plugin's folder, and
+  Roundcube's `users` and `identities` tables. Older ones are never overwritten; delete them by hand.
+- The first name and signature of each identity: in the user's Roundcube preferences.
 
 ## Tests
 
