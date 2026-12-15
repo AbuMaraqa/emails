@@ -44,7 +44,10 @@ class SeedersTest extends DatabaseTestCase
 
     public function test_it_admin_and_employee_get_only_their_permissions(): void
     {
-        $this->assertSame(['Activity Log View List'], Role::findByName('IT Admin')->permissions()->pluck('name')->all());
+        $this->assertEqualsCanonicalizing(
+            ['Activity Log View List', 'Employee View List', 'Employee View'],
+            Role::findByName('IT Admin')->permissions()->pluck('name')->all(),
+        );
         $this->assertSame(0, Role::findByName('Employee')->permissions()->count());
     }
 

@@ -2,7 +2,16 @@
 
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
+use Modules\Employee\Entities\Employee;
 use Modules\Employee\Http\Controllers\Admin\DepartmentController;
+use Modules\Employee\Http\Controllers\Admin\EmployeeController;
+use Modules\Employee\Http\Controllers\EmployeePhotoController;
+
+// Employee photos: signed links only, except the signature size (mail recipients load it).
+Route::get('/media/employees/{uuid}/{conversion}', [EmployeePhotoController::class, 'show'])
+    ->whereUuid('uuid')
+    ->whereIn('conversion', ['original', ...array_keys(Employee::PHOTO_CONVERSIONS)])
+    ->name('employee-photos.show');
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
     Route::prefix('admin')->middleware(['active', 'staff', 'company'])->group(function () {
@@ -13,6 +22,15 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/{department}/edit', 'edit')->whereNumber('department')->name('edit')->can('Department Update');
             Route::put('/{department}', 'update')->whereNumber('department')->name('update')->can('Department Update');
             Route::delete('/{department}', 'destroy')->whereNumber('department')->name('destroy')->can('Department Delete');
+        });
+
+        Route::prefix('employees')->name('employees.')->controller(EmployeeController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->can('Employee View List');
+            Route::get('/add', 'add')->name('add')->can('Employee Create');
+            Route::post('/', 'store')->name('store')->can('Employee Create');
+            Route::get('/{employee}/edit', 'edit')->whereNumber('employee')->name('edit')->can('Employee Update');
+            Route::put('/{employee}', 'update')->whereNumber('employee')->name('update')->can('Employee Update');
+            Route::delete('/{employee}', 'destroy')->whereNumber('employee')->name('destroy')->can('Employee Delete');
         });
     });
 });

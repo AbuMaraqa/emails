@@ -26,6 +26,7 @@ interface Row {
     status: number;
     status_label: string;
     sort_order: number;
+    employees_count: number;
     created_at: string | null;
     updated_at: string | null;
     can_update: boolean;
@@ -40,6 +41,7 @@ const ACTIVE = 1;
 const columns = computed<TableColumn[]>(() => [
     { key: 'name', label: t('Name') },
     ...(props.allCompanies ? [{ key: 'company', label: t('Company') }] : []),
+    { key: 'employees_count', label: t('Employees') },
     { key: 'status', label: t('Status'), sort: 'status' },
     { key: 'sort_order', label: t('Order'), sort: 'sort_order', toggleable: true },
     { key: 'created_at', label: t('Created At'), sort: 'created_at', toggleable: true },

@@ -22,6 +22,15 @@ class PermissionSeeder extends Seeder
             'Department Update',
             'Department Delete',
             'Department View',
+            'Employee View List',
+            'Employee Create',
+            'Employee Update',
+            'Employee Delete',
+            'Employee View',
+        ],
+        'IT Admin' => [
+            'Employee View List',
+            'Employee View',
         ],
     ];
 
@@ -57,6 +66,31 @@ class PermissionSeeder extends Seeder
                 'name' => 'Department View',
                 'guard_name' => 'web',
                 'module_name' => 'Department Management',
+            ],
+            [
+                'name' => 'Employee View List',
+                'guard_name' => 'web',
+                'module_name' => 'Employee Management',
+            ],
+            [
+                'name' => 'Employee Create',
+                'guard_name' => 'web',
+                'module_name' => 'Employee Management',
+            ],
+            [
+                'name' => 'Employee Update',
+                'guard_name' => 'web',
+                'module_name' => 'Employee Management',
+            ],
+            [
+                'name' => 'Employee Delete',
+                'guard_name' => 'web',
+                'module_name' => 'Employee Management',
+            ],
+            [
+                'name' => 'Employee View',
+                'guard_name' => 'web',
+                'module_name' => 'Employee Management',
             ],
         ];
 

@@ -7,6 +7,7 @@ use Astrotomic\Translatable\Translatable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Entities\User;
 use Modules\Core\Traits\BelongsToCompany;
@@ -74,6 +75,15 @@ class Department extends Model implements TranslatableContract
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * The department's employees. Like every tenant relation it goes through the current-company
+     * scope: checks that must see them all use withoutCompanyScope().
+     */
+    public function employees(): HasMany
+    {
+        return $this->hasMany(Employee::class, 'department_id');
     }
 
     public function isActive(): bool

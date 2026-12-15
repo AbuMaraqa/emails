@@ -57,6 +57,15 @@ return [
             'report' => false,
         ],
 
+        // Media nobody may open by its address (employee photos): served by the app through signed links.
+        'media-private' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/media'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

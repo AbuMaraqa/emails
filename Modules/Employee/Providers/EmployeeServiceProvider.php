@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Modules\Employee\Entities\Department;
+use Modules\Employee\Entities\Employee;
 use Modules\Employee\Policies\DepartmentPolicy;
+use Modules\Employee\Policies\EmployeePolicy;
 use Nwidart\Modules\Traits\PathNamespace;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -31,6 +33,7 @@ class EmployeeServiceProvider extends ServiceProvider
         $this->registerViews();
 
         Gate::policy(Department::class, DepartmentPolicy::class);
+        Gate::policy(Employee::class, EmployeePolicy::class);
     }
 
     /**

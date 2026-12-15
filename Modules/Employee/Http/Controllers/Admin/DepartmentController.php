@@ -24,7 +24,7 @@ class DepartmentController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('Employee/Department/Index', [
-            'table' => AdminTable::for(Department::query()->with(['translations', 'company.translations']))
+            'table' => AdminTable::for(Department::query()->with(['translations', 'company.translations'])->withCount('employees'))
                 ->search()
                 ->filters(
                     AdminFilter::exact('status'),
@@ -41,6 +41,7 @@ class DepartmentController extends Controller
                     'status' => $department->status->value,
                     'status_label' => $department->status->getLabel(),
                     'sort_order' => $department->sort_order,
+                    'employees_count' => $department->employees_count,
                     'created_at' => $department->created_at?->format('Y-m-d H:i'),
                     'updated_at' => $department->updated_at?->format('Y-m-d H:i'),
                     'can_update' => $request->user()->can('update', $department),
@@ -120,11 +121,15 @@ class DepartmentController extends Controller
     }
 
     /**
-     * A soft delete: the row stays in the database.
+     * A soft delete: the row stays in the database. Refused while employees are in it.
      */
     public function destroy(Department $department): RedirectResponse
     {
         $this->authorize('delete', $department);
+
+        if ($department->employees()->withoutCompanyScope()->exists()) {
+            return back()->with('error', __('This department still has employees.'));
+        }
 
         $department->delete();
 
