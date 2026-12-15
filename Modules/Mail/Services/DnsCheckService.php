@@ -213,12 +213,21 @@ class DnsCheckService
     }
 
     /**
+     * The records with every text as valid UTF-8: DNS may hold any bytes, and the result is saved
+     * as JSON.
+     *
      * @return list<array<string, mixed>>|null null when the resolver failed
      */
     private function lookup(string $host, int $type): ?array
     {
         try {
-            return array_values(array_filter($this->resolver->records($host, $type), 'is_array'));
+            $records = array_values(array_filter($this->resolver->records($host, $type), 'is_array'));
+
+            array_walk_recursive($records, function (mixed &$value): void {
+                $value = is_string($value) ? mb_scrub($value, 'UTF-8') : $value;
+            });
+
+            return $records;
         } catch (Throwable $e) {
             report($e);
 

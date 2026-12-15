@@ -5,10 +5,14 @@ namespace Tests\Feature\Mail;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Exceptions;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Mail\Entities\DnsCheck;
+use Modules\Mail\Entities\Domain;
 use Modules\Mail\Enums\DomainStatus;
 use Modules\Mail\Interfaces\DnsResolverInterface;
+use Modules\Mail\Services\DnsCheckService;
+use RuntimeException;
 use Tests\Concerns\MakesDomains;
 use Tests\DatabaseTestCase;
 use Tests\Fakes\FakeDnsResolver;
@@ -96,6 +100,34 @@ class DnsCheckTest extends DatabaseTestCase
 
         $event = $this->scheduled('mail:check-dns');
         $this->assertSame('0 3 * * *', $event->expression);
+    }
+
+    /**
+     * One domain that cannot be checked is reported; the ones after it are still checked.
+     */
+    public function test_command_goes_on_after_a_domain_that_fails(): void
+    {
+        $broken = $this->makeDomain($this->makeCompany('First'), 'broken.ps');
+        $second = $this->makeDomain($this->makeCompany('Second'), 'second.ps');
+        $resolver = $this->resolver((new FakeDnsResolver)->healthy('second.ps'));
+        Exceptions::fake();
+
+        $this->app->instance(DnsCheckService::class, new class($resolver) extends DnsCheckService
+        {
+            public function check(Domain $domain): DnsCheck
+            {
+                return $domain->name === 'broken.ps' ? throw new RuntimeException('Cannot save this check') : parent::check($domain);
+            }
+        });
+
+        $this->artisan('mail:check-dns')
+            ->expectsOutputToContain('broken.ps: the check failed')
+            ->assertFailed();
+
+        $this->assertSame([$second->id], DnsCheck::query()->pluck('domain_id')->all());
+        $this->assertSame(DomainStatus::VERIFIED, $second->fresh()->status);
+        $this->assertSame(DomainStatus::PENDING, $broken->fresh()->status);
+        Exceptions::assertReported(fn (RuntimeException $e) => $e->getMessage() === 'Cannot save this check');
     }
 
     public function test_old_checks_are_pruned(): void

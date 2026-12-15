@@ -6,9 +6,11 @@ use Illuminate\Console\Command;
 use Modules\Mail\Entities\Domain;
 use Modules\Mail\Enums\DomainStatus;
 use Modules\Mail\Services\DnsCheckService;
+use Throwable;
 
 /**
- * The daily read-only DNS check of every active domain, in every company (scheduled at 03:00).
+ * The daily read-only DNS check of every active domain, in every company (scheduled at 03:00). A
+ * domain whose check fails is reported and the others are still checked; the command then fails.
  */
 class CheckDomainsDnsCommand extends Command
 {
@@ -25,13 +27,23 @@ class CheckDomainsDnsCommand extends Command
     public function handle(DnsCheckService $service): int
     {
         $count = 0;
+        $failed = 0;
 
         // لا يوجد مستخدم في الطرفية: نرفع حدّ الشركة صراحةً لنفحص نطاقات كل الشركات
         Domain::withoutCompanyScope()
             ->where('status', '!=', DomainStatus::INACTIVE->value)
             ->orderBy('id')
-            ->each(function (Domain $domain) use ($service, &$count): void {
-                $check = $service->check($domain);
+            ->each(function (Domain $domain) use ($service, &$count, &$failed): void {
+                try {
+                    $check = $service->check($domain);
+                } catch (Throwable $e) {
+                    report($e);
+                    $failed++;
+                    $this->error("{$domain->name}: the check failed");
+
+                    return;
+                }
+
                 $count++;
 
                 $this->line(sprintf('%s: MX %s, SPF %s, DKIM %s, DMARC %s', $domain->name, ...array_map(
@@ -42,6 +54,6 @@ class CheckDomainsDnsCommand extends Command
 
         $this->info("Checked {$count} domains.");
 
-        return self::SUCCESS;
+        return $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

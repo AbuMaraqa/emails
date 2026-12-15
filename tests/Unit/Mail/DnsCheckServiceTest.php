@@ -119,6 +119,26 @@ class DnsCheckServiceTest extends DatabaseTestCase
         $this->assertNotNull($domain->fresh()->last_checked_at);
     }
 
+    /**
+     * DNS may hold any bytes: a TXT value that is not UTF-8 is kept readable, not a crash when the
+     * result is saved as JSON.
+     */
+    public function test_a_record_that_is_not_utf8_is_cleaned(): void
+    {
+        $domain = $this->makeDomain($this->makeCompany(), 'mazayaco.ps', ['dkim_selector' => 'mail']);
+        $this->resolver((new FakeDnsResolver)
+            ->healthy('mazayaco.ps', null)
+            ->mx('mazayaco.ps', "back\xFFup.mazayaco.ps")
+            ->txt('mail._domainkey.mazayaco.ps', "broken \xE9\xFF value"));
+
+        $check = app(DnsCheckService::class)->check($domain)->fresh();
+
+        $this->assertTrue($check->spf_ok);
+        $this->assertStringContainsString('broken', $check->result['dkim']['records'][0]);
+        $this->assertTrue(mb_check_encoding($check->result['dkim']['records'][0], 'UTF-8'));
+        $this->assertSame(DomainStatus::VERIFIED, $domain->fresh()->status);
+    }
+
     public function test_inactive_domain_keeps_its_status(): void
     {
         $domain = $this->makeDomain($this->makeCompany(), 'mazayaco.ps', ['status' => DomainStatus::INACTIVE]);
