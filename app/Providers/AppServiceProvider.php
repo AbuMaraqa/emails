@@ -18,7 +18,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // The dev tools answer anyone with what the pages showed, and follow APP_ENV=local unless told
+        // otherwise: one wrong line on a server would open them. Here they are on only by name.
+        config(['inertia.devtools.enabled' => (bool) config('inertia.devtools.enabled')]);
     }
 
     /**

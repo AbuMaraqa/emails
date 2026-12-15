@@ -29,6 +29,7 @@ $P artisan migrate --force
 $P artisan db:seed --force
 $P artisan storage:link
 $P artisan optimize
+$P artisan server:check
 ```
 
 Scheduler (daily DNS check), in `crontab -e`:
@@ -53,6 +54,7 @@ $P /usr/bin/composer install --no-dev --optimize-autoloader --no-interaction
 npm ci && npm run build
 $P artisan migrate --force && $P artisan db:seed --force
 $P artisan optimize
+$P artisan server:check
 $P artisan up
 ```
 
