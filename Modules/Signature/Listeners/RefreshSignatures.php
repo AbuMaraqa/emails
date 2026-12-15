@@ -25,7 +25,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class RefreshSignatures
 {
     private const RECORDS = [
-        Account::class => ['account', ['employee_id', 'domain_id', 'company_id', 'email', 'status', 'signature_locales', 'default_signature_locale']],
+        Account::class => ['account', ['employee_id', 'domain_id', 'company_id', 'email', 'type', 'status', 'signature_locales', 'default_signature_locale']],
         Employee::class => ['employee', ['department_id', 'company_id', 'work_phone', 'mobile_phone', 'extension', 'website', 'status', 'signature_template_id']],
         Department::class => ['department', ['signature_template_id']],
         Domain::class => ['domain', ['signature_template_id', 'company_id']],

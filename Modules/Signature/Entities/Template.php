@@ -20,6 +20,7 @@ use Modules\Employee\Entities\Employee;
 use Modules\Employee\Enums\EmployeeStatus;
 use Modules\Mail\Entities\Domain;
 use Modules\Mail\Enums\AccountStatus;
+use Modules\Mail\Enums\AccountType;
 use Modules\Signature\Enums\TemplateStatus;
 use Modules\Signature\Support\PendingSignatures;
 use Modules\Signature\Support\SignatureSettings;
@@ -367,7 +368,7 @@ class Template extends Model
         $level = fn (string $alias) => "IF({$alias}.signature_template_id IN ({$live}), {$alias}.signature_template_id, NULL)";
 
         return $accounts
-            ->leftJoin(config('employee.table_prefix') . 'employees as e', fn ($join) => $join->on('e.id', '=', "{$table}.employee_id"))
+            ->leftJoin(config('employee.table_prefix') . 'employees as e', fn ($join) => $join->on('e.id', '=', "{$table}.employee_id")->where("{$table}.type", '<>', AccountType::SHARED->value))
             ->leftJoin(config('employee.table_prefix') . 'departments as d', fn ($join) => $join->on('d.id', '=', 'e.department_id')->whereNull('d.deleted_at'))
             ->leftJoin(config('mail.table_prefix') . 'domains as m', fn ($join) => $join->on('m.id', '=', "{$table}.domain_id")->whereNull('m.deleted_at'))
             ->join(config('company.table_prefix') . 'companies as c', 'c.id', '=', "{$table}.company_id")
@@ -376,6 +377,7 @@ class Template extends Model
             ->whereIn("{$table}.status", [AccountStatus::PENDING->value, AccountStatus::ACTIVE->value])
             ->where(fn (Builder $query) => $query
                 ->whereNull("{$table}.employee_id")
+                ->orWhere("{$table}.type", AccountType::SHARED->value)
                 ->orWhere(fn (Builder $query) => $query->whereNull('e.deleted_at')->where('e.status', EmployeeStatus::ACTIVE->value)))
             ->whereRaw("COALESCE({$level('e')}, {$level('d')}, {$level('m')}, {$level('c')}) = ?", [$this->id]);
     }

@@ -21,6 +21,7 @@ use Modules\Employee\Entities\Department;
 use Modules\Employee\Entities\Employee;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
+use Modules\Mail\Enums\AccountType;
 use Modules\Signature\Entities\Template;
 use Modules\Signature\Entities\TemplateVersion;
 use Modules\Signature\Enums\TemplateStatus;
@@ -292,7 +293,7 @@ class TemplateController extends Controller
 
         $data = $employee === null
             ? SignatureData::sample($company)
-            : SignatureData::fromEmployee($employee, $company, $employee->accounts()->withoutCompanyScope()->value('email'));
+            : SignatureData::fromEmployee($employee, $company, $employee->accounts()->withoutCompanyScope()->whereNot('type', AccountType::SHARED)->value('email'));
 
         return response()->json([
             'html' => $renderer->render(

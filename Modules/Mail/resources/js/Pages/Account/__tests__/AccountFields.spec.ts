@@ -13,7 +13,7 @@ describe('AccountFields', () => {
         const wrapper = mount(AccountFields, {
             props: { form: form as never, domainOptions: [], employeeOptions: [], typeOptions, statusOptions: [], maxQuotaMb: 1, locales: [{ code: 'ar', native: 'العربية' }] },
         });
-        const employee = 'Its signature shows the employee\'s details.';
+        const employee = 'Its signature shows the employee\'s details. Without an employee, the company\'s.';
         const company = 'Its signature shows the company\'s details only, whoever is responsible for it.';
 
         expect(wrapper.text()).toContain(employee);

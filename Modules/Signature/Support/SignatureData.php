@@ -46,8 +46,9 @@ final readonly class SignatureData
     ) {}
 
     /**
-     * The account's employee and company. An account without an employee (info@) speaks for the
-     * company; the company's phone and website stand in for the ones an employee does not have.
+     * The account's employee and company. A shared account (info@), or one without an employee,
+     * speaks for the company; the company's phone and website stand in for the ones an employee
+     * does not have.
      */
     public static function fromAccount(Account $account, ?SignatureSource $source = null): self
     {

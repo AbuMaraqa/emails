@@ -30,6 +30,12 @@ const props = defineProps<{
     locales: { code: string; native: string }[];
 }>();
 
+/** AccountType: 2 shared. It is signed by the company, any other by its employee. */
+const SHARED = 2;
+const signatureHint = computed(() =>
+    props.form.type === SHARED ? t('Its signature shows the company\'s details only, whoever is responsible for it.') : t('Its signature shows the employee\'s details. Without an employee, the company\'s.'),
+);
+
 /** The address as it will be saved: lower case, `local_part@domain`. */
 const address = computed(() => {
     const domain = props.domainOptions.find((option) => option.value === props.form.domain_id)?.label;
@@ -89,7 +95,7 @@ const address = computed(() => {
 
         <Card :title="t('Status')">
             <div class="grid gap-4">
-                <SelectInput v-model="form.type" name="type" :label="t('Type')" :options="typeOptions" required />
+                <SelectInput v-model="form.type" name="type" :label="t('Type')" :options="typeOptions" :hint="signatureHint" required />
                 <SelectInput v-model="form.status" name="status" :label="t('Status')" :options="statusOptions" required />
                 <SignatureLanguageFields :form="form" :locales="locales" />
                 <p class="text-sm text-muted">{{ t('This is a record only. Saving it changes nothing on the mail server.') }}</p>

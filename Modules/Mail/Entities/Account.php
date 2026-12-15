@@ -178,7 +178,7 @@ class Account extends Model
 
     /**
      * The template this account's signature is made from: employee → department → domain → company,
-     * the first one that is published. Null when there is none.
+     * the first one that is published; for a shared mailbox domain → company. Null when there is none.
      */
     public function signatureTemplate(): ?Template
     {

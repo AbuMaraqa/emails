@@ -169,6 +169,8 @@
     "The employee of this account is not active, so it has no signature.": "صاحب هذا الحساب ليس موظفًا نشطًا، فلا توقيع له.",
     "The company of this account is not active, so it has no signature.": "شركة هذا الحساب موقوفة، فلا توقيع له.",
 
+    "Its signature shows the company's details only, whoever is responsible for it.": "يُظهر توقيعه بيانات الشركة وحدها، أيًّا كان الموظف المسؤول عنه.",
+    "Its signature shows the employee's details. Without an employee, the company's.": "يُظهر توقيعه بيانات الموظف صاحبه. وإن لم يُحدَّد موظف، فبيانات الشركة.",
     "Signature language": "لغة التوقيع",
     "Both languages": "اللغتان معًا",
     "Main language": "اللغة الأساسية",

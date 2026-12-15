@@ -250,8 +250,6 @@ class TemplatePagesTest extends DatabaseTestCase
         $company = $this->makeCompany('Mazaya');
         $employee = $this->makeEmployee($company, 'Shadi', '<script>alert(1)</script>');
         $domain = $this->makeDomain($company, 'mazayaco.ps');
-        // A shared mailbox they answer for is not their address.
-        $this->makeAccount($domain, 'info', ['employee_id' => $employee->id, 'type' => AccountType::SHARED]);
         $this->makeAccount($domain, 'shadi', ['employee_id' => $employee->id]);
         $template = $this->makeTemplate($company);
         $admin = $this->companyAdmin($company);
@@ -262,6 +260,12 @@ class TemplatePagesTest extends DatabaseTestCase
         $this->assertStringContainsString('#00AA00', $html);
         $this->assertStringContainsString('shadi@mazayaco.ps', $html);
         $this->assertStringNotContainsString('<script', $html);
+
+        // A shared mailbox they answer for is signed by the company: it is not their address.
+        $other = $this->makeEmployee($company, 'Ali');
+        $this->makeAccount($domain, 'info', ['employee_id' => $other->id, 'type' => AccountType::SHARED]);
+        $html = $this->actingAs($admin)->postJson($url, ['locale' => 'ar', 'employee_id' => $other->id])->assertOk()->json('html');
+        $this->assertStringNotContainsString('info@mazayaco.ps', $html);
 
         // The example, in the company's name; a colour half typed is the company's own meanwhile.
         $html = $this->actingAs($admin)->postJson($url, ['locale' => 'en', 'settings' => ['primary_color' => '#00']])->assertOk()->assertJsonPath('example', true)->json('html');
