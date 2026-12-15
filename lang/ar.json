@@ -107,5 +107,17 @@
     "Welcome back": "أهلاً بعودتك",
     "Welcome, :name": "أهلًا، :name",
     "You do not have access to this page": "لا تملك صلاحية الوصول إلى هذه الصفحة",
-    "This account is disabled.": "هذا الحساب معطّل."
+    "This account is disabled.": "هذا الحساب معطّل.",
+    "Hello!": "مرحبًا!",
+    "Whoops!": "عذرًا!",
+    "Regards,": "مع التحية،",
+    "Reset Password": "تغيير كلمة المرور",
+    "Reset Password Notification": "تغيير كلمة المرور",
+    "You are receiving this email because we received a password reset request for your account.": "وصلتك هذه الرسالة لأننا استلمنا طلبًا لتغيير كلمة مرور حسابك.",
+    "This password reset link will expire in :count minutes.": "تنتهي مدة هذا الرابط بعد :count دقيقة.",
+    "If you did not request a password reset, no further action is required.": "إن لم تطلب ذلك فتجاهل هذه الرسالة.",
+    "If you're having trouble clicking the \":actionText\" button, copy and paste the URL below\ninto your web browser:": "إن لم يعمل زر «:actionText» فانسخ الرابط التالي وافتحه في المتصفح:",
+    "The given data was invalid.": "البيانات المدخلة غير صحيحة.",
+    "(and :count more error)": "(وخطأ آخر)",
+    "(and :count more errors)": "(و:count أخطاء أخرى)"
 }
