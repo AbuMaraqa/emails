@@ -5,7 +5,9 @@ use Illuminate\Support\Facades\Route;
 use Modules\Employee\Entities\Employee;
 use Modules\Employee\Http\Controllers\Admin\DepartmentController;
 use Modules\Employee\Http\Controllers\Admin\EmployeeController;
+use Modules\Employee\Http\Controllers\Admin\InvitationController;
 use Modules\Employee\Http\Controllers\EmployeePhotoController;
+use Modules\Employee\Http\Controllers\Me\ProfileController;
 
 // Employee photos: signed links only, except the signature size (mail recipients load it).
 Route::get('/media/employees/{uuid}/{conversion}', [EmployeePhotoController::class, 'show'])
@@ -35,6 +37,12 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/{employee}/edit', 'edit')->whereNumber('employee')->name('edit')->can('Employee Update');
             Route::put('/{employee}', 'update')->whereNumber('employee')->name('update')->can('Employee Update');
             Route::delete('/{employee}', 'destroy')->whereNumber('employee')->name('destroy')->can('Employee Delete');
+            Route::post('/{employee}/invite', [InvitationController::class, 'store'])->whereNumber('employee')->name('invite')->middleware('throttle:10,1')->can('Employee Update');
         });
+    });
+
+    // The employee's own area: never an id in the URL, everything comes from the signed-in user.
+    Route::prefix('me')->name('me.')->middleware(['active', 'employee'])->group(function () {
+        Route::get('/', [ProfileController::class, 'index'])->name('index');
     });
 });

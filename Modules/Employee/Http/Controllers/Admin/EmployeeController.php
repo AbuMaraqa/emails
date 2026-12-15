@@ -103,9 +103,11 @@ class EmployeeController extends Controller
     {
         $this->authorize('update', $employee);
 
-        $employee->load(['translations', 'socialLinks', 'media']);
+        $employee->load(['translations', 'socialLinks', 'media', 'user']);
 
         return Inertia::render('Employee/Employee/Edit', [
+            // The sign-in to the employee area, once invited.
+            'account' => $employee->user === null ? null : ['email' => $employee->user->email],
             'employee' => [
                 'id' => $employee->id,
                 'name' => $employee->fullName(),

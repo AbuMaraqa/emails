@@ -5,7 +5,8 @@ namespace App\Http\Responses;
 use Laravel\Fortify\Http\Responses\TwoFactorLoginResponse as FortifyTwoFactorLoginResponse;
 
 /**
- * After the two-factor challenge, staff land on the admin like after a plain login.
+ * After the two-factor challenge, staff land on the admin and employees on their own area, like
+ * after a plain login.
  */
 class TwoFactorLoginResponse extends FortifyTwoFactorLoginResponse
 {
@@ -15,6 +16,6 @@ class TwoFactorLoginResponse extends FortifyTwoFactorLoginResponse
             return parent::toResponse($request);
         }
 
-        return redirect()->intended(route('dashboard', ['locale' => app()->getLocale()]));
+        return HomeRedirect::for($request);
     }
 }

@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
@@ -16,6 +17,7 @@ use Modules\Company\Entities\Company;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
 use Modules\Core\Services\ImageService;
+use Modules\Employee\Entities\Employee;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\MediaLibrary\HasMedia;
@@ -101,6 +103,15 @@ class User extends Authenticatable implements HasMedia
     public function companies(): BelongsToMany
     {
         return $this->belongsToMany(Company::class, config('company.table_prefix') . 'company_user')->withTimestamps();
+    }
+
+    /**
+     * The employee this sign-in belongs to, once the employee is invited. Read through the company
+     * scope like every employee: the invitation gives the account the employee's company.
+     */
+    public function employee(): HasOne
+    {
+        return $this->hasOne(Employee::class, 'user_id');
     }
 
     /**

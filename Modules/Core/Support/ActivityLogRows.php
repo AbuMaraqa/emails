@@ -55,6 +55,7 @@ final class ActivityLogRows
         'two-factor-confirmed' => 'Two-factor authentication turned on',
         'two-factor-disabled' => 'Two-factor authentication turned off',
         'recovery-codes-regenerated' => 'Recovery codes replaced',
+        'invited' => 'Invited to the employee area',
     ];
 
     /**

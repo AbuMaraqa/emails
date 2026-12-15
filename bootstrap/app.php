@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => \App\Http\Middleware\EnsureActiveUser::class,
             'staff' => \App\Http\Middleware\EnsureStaff::class,
             'company' => \App\Http\Middleware\SetCurrentCompany::class,
+            'employee' => \App\Http\Middleware\EnsureEmployee::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

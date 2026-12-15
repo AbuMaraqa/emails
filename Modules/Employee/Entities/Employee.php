@@ -10,10 +10,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Core\Entities\User;
+use Modules\Core\Enums\UserRole;
+use Modules\Core\Enums\UserStatus;
 use Modules\Core\Services\ImageService;
 use Modules\Core\Traits\BelongsToCompany;
 use Modules\Employee\Enums\EmployeeStatus;
@@ -23,6 +27,7 @@ use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\Permission\Models\Role;
 
 /**
  * A person working in one company. Names and titles are kept in every language; the photo is
@@ -155,6 +160,71 @@ class Employee extends Model implements TranslatableContract, HasMedia
     public function isActive(): bool
     {
         return $this->status === EmployeeStatus::ACTIVE;
+    }
+
+    /**
+     * Gives the employee a sign-in to their own area (/me) and e-mails them a link to choose a
+     * password (Laravel's password-reset link). The account is found by e-mail or created: role
+     * Employee, active, a random password nobody knows, the employee's company. An e-mail of a staff
+     * account, or of an account linked to another employee, is refused. Inviting again sends a new
+     * link. Audited on the account (`invited`).
+     */
+    public function invite(string $email): User
+    {
+        $email = Str::lower(trim($email));
+
+        $user = DB::transaction(function () use ($email): User {
+            $user = User::query()->where('email', $email)->first();
+            $linked = $this->user_id === null ? null : User::query()->find($this->user_id);
+
+            if ($linked !== null && $linked->id !== $user?->id) {
+                throw ValidationException::withMessages(['email' => __('This employee already has an account with :email.', ['email' => $linked->email])]);
+            }
+
+            if ($user?->isStaff()) {
+                throw ValidationException::withMessages(['email' => __('This e-mail belongs to an admin account. Use the employee\'s own e-mail.')]);
+            }
+
+            if ($user && static::withoutCompanyScope()->where('user_id', $user->id)->whereKeyNot($this->id)->exists()) {
+                throw ValidationException::withMessages(['email' => __('This e-mail is already used by another employee.')]);
+            }
+
+            if ($user === null) {
+                $user = User::create([
+                    'name' => $this->fullName(),
+                    'email' => $email,
+                    'password' => Str::password(64),
+                    'status' => UserStatus::ACTIVE,
+                    'locale' => app()->getLocale(),
+                ]);
+                // يثبت امتلاكه للبريد حين يفتح رابط اختيار كلمة المرور
+                $user->forceFill(['email_verified_at' => now()])->save();
+            } elseif (! $user->isActive()) {
+                $user->update(['status' => UserStatus::ACTIVE]);
+            }
+
+            if (! $user->hasRole(UserRole::EMPLOYEE->value)) {
+                $user->setRole(Role::findByName(UserRole::EMPLOYEE->value, 'web'));
+            }
+
+            $user->companies()->syncWithoutDetaching([$this->company_id]);
+            $user->forgetCompanyIds();
+
+            $this->forceFill(['user_id' => $user->id])->save();
+
+            activity(class_basename($user))
+                ->performedOn($user)
+                ->causedBy(auth()->user())
+                ->event('invited')
+                ->withProperties(['employee_id' => $this->id])
+                ->log('This account was invited to the employee area');
+
+            return $user;
+        });
+
+        $user->sendPasswordResetNotification(Password::broker()->createToken($user));
+
+        return $user;
     }
 
     /**

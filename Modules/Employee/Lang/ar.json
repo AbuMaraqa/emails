@@ -86,5 +86,26 @@
     "Delete :count employees?": "حذف :count موظف؟",
     "The employees leave the lists. Their data stays in the database.": "سيختفي الموظفون من القوائم، وتبقى بياناتهم محفوظة في قاعدة البيانات.",
     ":count employees updated.": "حُدِّثت حالة :count موظف.",
-    ":count employees deleted.": "حُذف :count موظف."
+    ":count employees deleted.": "حُذف :count موظف.",
+
+    "Employee area": "صفحة الموظف",
+    "The employee signs in to see their profile and mail accounts.": "يدخل الموظف ليرى بياناته وحسابات بريده.",
+    "Signs in with": "يدخل بالبريد",
+    "Not invited yet.": "لم تُرسَل إليه دعوة بعد.",
+    "Invite": "إرسال دعوة",
+    "Send the invitation again": "إعادة إرسال الدعوة",
+    "Invite to the employee area": "دعوة إلى صفحة الموظف",
+    "We e-mail the employee a link to choose a password.": "سنرسل إلى بريد الموظف رابطًا يختار منه كلمة مروره.",
+    "The invitation goes to the address the employee already signs in with.": "تُرسَل الدعوة إلى البريد الذي يدخل به الموظف حاليًا.",
+    "Use the employee's own mailbox, not a shared one.": "استخدم بريد الموظف الخاص، لا بريدًا مشتركًا.",
+    "Send the invitation": "إرسال الدعوة",
+    "The invitation was sent to :email.": "أُرسلت الدعوة إلى :email.",
+    "This employee already has an account with :email.": "لهذا الموظف حساب بالبريد :email.",
+    "This e-mail belongs to an admin account. Use the employee's own e-mail.": "هذا البريد لحساب من حسابات الإدارة. استخدم بريد الموظف الخاص.",
+    "This e-mail is already used by another employee.": "هذا البريد مستخدم لموظف آخر.",
+
+    "My profile": "ملفي",
+    "Contact details": "بيانات التواصل",
+    "Names": "الاسم باللغات",
+    "To change these details, ask your company's admin.": "لتعديل هذه البيانات، تواصل مع مسؤول شركتك."
 }
