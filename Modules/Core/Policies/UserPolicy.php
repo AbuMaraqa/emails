@@ -4,6 +4,8 @@ namespace Modules\Core\Policies;
 
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 /**
  * Who may touch which account. The route's `can` middleware already checked the permission
@@ -30,10 +32,19 @@ class UserPolicy
     }
 
     /**
-     * The Super Admin role is given by a Super Admin only.
+     * A Super Admin gives any role. Anyone else gives a role only when it is not Super Admin and
+     * they hold every permission in it: `User Update` must not be a way to take more than one has.
      */
-    public function assignRole(User $actor, string $role): bool
+    public function assignRole(User $actor, Role $role): bool
     {
-        return $role !== UserRole::SUPER_ADMIN->value || $actor->isSuperAdmin();
+        if ($actor->isSuperAdmin()) {
+            return true;
+        }
+
+        if ($role->name === UserRole::SUPER_ADMIN->value) {
+            return false;
+        }
+
+        return $role->permissions->every(fn (Permission $permission) => $actor->hasPermissionTo($permission));
     }
 }

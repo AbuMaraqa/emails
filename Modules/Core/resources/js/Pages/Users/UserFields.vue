@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { InertiaForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
 
-import MultiSelect from '@/Components/form/MultiSelect.vue';
 import SelectInput, { type Option } from '@/Components/form/SelectInput.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -14,22 +12,17 @@ export interface UserForm {
     password?: string;
     status: number;
     locale: string;
-    roles: string[];
+    /** One role per user: its stored name. */
+    role: string | null;
 }
 
-const props = defineProps<{
+defineProps<{
     form: InertiaForm<UserForm>;
     roleOptions: Option[];
     statusOptions: Option[];
     localeOptions: Option[];
     editing?: boolean;
 }>();
-
-/** A failure on one chosen role arrives as `roles.0`. */
-const rolesError = computed(() => {
-    const errors = props.form.errors as Record<string, string | undefined>;
-    return errors.roles ?? Object.entries(errors).find(([key]) => key.startsWith('roles.'))?.[1];
-});
 </script>
 
 <template>
@@ -53,8 +46,8 @@ const rolesError = computed(() => {
             </div>
         </Card>
 
-        <Card :title="t('Roles')">
-            <MultiSelect v-model="form.roles" :options="roleOptions" required :placeholder="t('Select Roles')" :error="rolesError" />
+        <Card :title="t('Role')">
+            <SelectInput v-model="form.role" :options="roleOptions" required :placeholder="t('Select Role')" :error="form.errors.role" />
         </Card>
     </div>
 </template>

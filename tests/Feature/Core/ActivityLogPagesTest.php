@@ -23,7 +23,7 @@ class ActivityLogPagesTest extends DatabaseTestCase
             'password' => 'Secret-first-2026',
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
-            'roles' => [UserRole::IT_ADMIN->value],
+            'role' => UserRole::IT_ADMIN->value,
         ])->assertSessionHasNoErrors();
 
         $user = User::where('email', 'logged@example.com')->firstOrFail();
@@ -60,7 +60,7 @@ class ActivityLogPagesTest extends DatabaseTestCase
             'password' => 'Secret-first-2026',
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
-            'roles' => [UserRole::IT_ADMIN->value],
+            'role' => UserRole::IT_ADMIN->value,
         ]);
 
         // IT Admin opens the log but has no `User View List`: user entries are not theirs to read.

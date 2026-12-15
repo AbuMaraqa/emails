@@ -48,24 +48,37 @@ class UserRequest extends FormRequest
             'password' => [$user ? 'prohibited' : 'required', 'string', 'min:8', 'max:255'],
             'status' => ['required', new Enum(UserStatus::class)],
             'locale' => ['required', Rule::in(array_keys(config('app.locales')))],
-            'roles' => ['required', 'array', 'min:1'],
-            // Rule::in compares the exact stored name: MySQL's `exists` ignores case ("super admin").
-            'roles.*' => ['bail', 'string', 'distinct', Rule::in(Role::query()->where('guard_name', 'web')->pluck('name')->all())],
+            // One role per user. Rule::in compares the exact stored name: MySQL's `exists` ignores case ("super admin").
+            'role' => ['bail', 'required', 'string', Rule::in(Role::query()->where('guard_name', 'web')->pluck('name')->all())],
         ];
     }
 
     /**
-     * The last active Super Admin keeps the role and stays active: the platform is never left
-     * without one.
+     * The chosen role as stored, once `role` passed validation.
+     */
+    public function assignedRole(): Role
+    {
+        return Role::query()->where('guard_name', 'web')->where('name', $this->input('role'))->with('permissions')->firstOrFail();
+    }
+
+    /**
+     * A role is given only by someone allowed to (UserPolicy::assignRole), and the last active
+     * Super Admin keeps the role and stays active: the platform is never left without one.
      */
     public function after(): array
     {
         return [
             function (Validator $validator): void {
-                foreach ((array) $this->input('roles') as $role) {
-                    if (is_string($role) && ! $this->user()->can('assignRole', [User::class, $role])) {
-                        $validator->errors()->add('roles', __('Only a Super Admin can give the Super Admin role.'));
-                    }
+                if ($validator->errors()->has('role')) {
+                    return;
+                }
+
+                $role = $this->assignedRole();
+
+                if (! $this->user()->can('assignRole', [User::class, $role])) {
+                    $validator->errors()->add('role', $role->name === UserRole::SUPER_ADMIN->value
+                        ? __('Only a Super Admin can give the Super Admin role.')
+                        : __('You can only give a role whose permissions you have yourself.'));
                 }
             },
             function (Validator $validator): void {
@@ -75,8 +88,8 @@ class UserRequest extends FormRequest
                     return;
                 }
 
-                if (! in_array(UserRole::SUPER_ADMIN->value, (array) $this->input('roles'), true)) {
-                    $validator->errors()->add('roles', __('The platform must keep at least one Super Admin.'));
+                if ($this->input('role') !== UserRole::SUPER_ADMIN->value) {
+                    $validator->errors()->add('role', __('The platform must keep at least one Super Admin.'));
                 }
 
                 if ((int) $this->input('status') !== UserStatus::ACTIVE->value) {
@@ -87,8 +100,6 @@ class UserRequest extends FormRequest
     }
 
     /**
-     * Roles in their error messages: "roles.0" reads as "Roles".
-     *
      * @return array<string, string>
      */
     public function attributes(): array
@@ -99,8 +110,7 @@ class UserRequest extends FormRequest
             'password' => __('Password'),
             'status' => __('Status'),
             'locale' => __('Language'),
-            'roles' => __('Roles'),
-            'roles.*' => __('Roles'),
+            'role' => __('Role'),
         ];
     }
 }

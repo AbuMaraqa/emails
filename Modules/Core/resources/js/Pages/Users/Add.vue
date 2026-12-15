@@ -19,7 +19,7 @@ const form = useForm<UserForm>({
     password: '',
     status: 1,
     locale: 'ar',
-    roles: [],
+    role: null,
 });
 </script>
 

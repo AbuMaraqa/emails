@@ -64,11 +64,12 @@ class UserController extends Controller
     public function store(UserRequest $request): RedirectResponse
     {
         $data = $request->validated();
+        $role = $request->assignedRole();
 
-        DB::transaction(function () use ($data): void {
-            $user = User::create(collect($data)->except('roles')->all());
+        DB::transaction(function () use ($data, $role): void {
+            $user = User::create(collect($data)->except('role')->all());
             $user->forceFill(['email_verified_at' => now()])->save();
-            $user->syncRoles(Role::query()->where('guard_name', 'web')->whereIn('name', $data['roles'])->get());
+            $user->syncRoles([$role]);
         });
 
         return to_route('users.index')->with('success', __('User saved successfully.'));
@@ -85,7 +86,7 @@ class UserController extends Controller
                 'email' => $user->email,
                 'status' => $user->status->value,
                 'locale' => $user->locale,
-                'roles' => $user->roles->pluck('name')->values(),
+                'role' => $user->roles->first()?->name,
             ],
             'roleOptions' => $this->assignableRoles($request->user()),
             'statusOptions' => $this->statusOptions(),
@@ -98,10 +99,11 @@ class UserController extends Controller
         $this->authorize('update', $user);
 
         $data = $request->validated();
+        $role = $request->assignedRole();
 
-        DB::transaction(function () use ($user, $data): void {
-            $user->update(collect($data)->except('roles')->all());
-            $user->syncRoles(Role::query()->where('guard_name', 'web')->whereIn('name', $data['roles'])->get());
+        DB::transaction(function () use ($user, $data, $role): void {
+            $user->update(collect($data)->except('role')->all());
+            $user->syncRoles([$role]);
         });
 
         return to_route('users.index')->with('success', __('User updated successfully.'));
@@ -134,15 +136,15 @@ class UserController extends Controller
     }
 
     /**
-     * The Super Admin role is offered to a Super Admin only. Values are role names.
+     * Only the roles the actor may give (UserPolicy::assignRole). Values are role names.
      *
      * @return list<array{value: string, label: string}>
      */
     private function assignableRoles(User $actor): array
     {
-        return Role::query()->orderBy('id')->pluck('name')
-            ->filter(fn (string $name) => $actor->can('assignRole', [User::class, $name]))
-            ->map(fn (string $name) => ['value' => $name, 'label' => __($name)])
+        return Role::query()->where('guard_name', 'web')->with('permissions')->orderBy('id')->get()
+            ->filter(fn (Role $role) => $actor->can('assignRole', [User::class, $role]))
+            ->map(fn (Role $role) => ['value' => $role->name, 'label' => __($role->name)])
             ->values()
             ->all();
     }

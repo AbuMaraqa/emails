@@ -8,6 +8,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
+use Spatie\Permission\Models\Role;
 use Tests\DatabaseTestCase;
 
 class UserPagesTest extends DatabaseTestCase
@@ -42,7 +43,7 @@ class UserPagesTest extends DatabaseTestCase
                 'password' => 'Strong-pass-2026',
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
-                'roles' => [UserRole::COMPANY_ADMIN->value],
+                'role' => UserRole::COMPANY_ADMIN->value,
             ])
             ->assertRedirect('/ar/admin/users');
 
@@ -62,9 +63,9 @@ class UserPagesTest extends DatabaseTestCase
                 'password' => 'Strong-pass-2026',
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
-                'roles' => [UserRole::SUPER_ADMIN->value],
+                'role' => UserRole::SUPER_ADMIN->value,
             ])
-            ->assertSessionHasErrors('roles');
+            ->assertSessionHasErrors('role');
 
         $this->assertDatabaseMissing('users', ['email' => 'intruder@example.com']);
 
@@ -74,9 +75,9 @@ class UserPagesTest extends DatabaseTestCase
                 'email' => $companyAdmin->email,
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
-                'roles' => [UserRole::SUPER_ADMIN->value],
+                'role' => UserRole::SUPER_ADMIN->value,
             ])
-            ->assertSessionHasErrors('roles');
+            ->assertSessionHasErrors('role');
 
         $this->assertFalse($companyAdmin->fresh()->isSuperAdmin());
     }
@@ -97,9 +98,9 @@ class UserPagesTest extends DatabaseTestCase
                     'password' => 'Strong-pass-2026',
                     'status' => UserStatus::ACTIVE->value,
                     'locale' => 'ar',
-                    'roles' => [$name],
+                    'role' => $name,
                 ])
-                ->assertSessionHasErrors();
+                ->assertSessionHasErrors('role');
 
             $this->assertDatabaseMissing('users', ['email' => "intruder{$i}@example.com"]);
 
@@ -109,14 +110,93 @@ class UserPagesTest extends DatabaseTestCase
                     'email' => $companyAdmin->email,
                     'status' => UserStatus::ACTIVE->value,
                     'locale' => 'ar',
-                    'roles' => [$name],
+                    'role' => $name,
                 ])
-                ->assertSessionHasErrors();
+                ->assertSessionHasErrors('role');
 
             $this->assertFalse($companyAdmin->fresh()->isSuperAdmin());
         }
 
         $this->assertSame(1, User::role(UserRole::SUPER_ADMIN->value)->count());
+    }
+
+    /**
+     * A role is given only by someone who holds every permission in it: a custom role with
+     * `Setting Update` must not be a way for a Company Admin to take that permission.
+     */
+    public function test_company_admin_cannot_assign_a_role_with_permissions_they_lack(): void
+    {
+        $companyAdmin = $this->userWithRole(UserRole::COMPANY_ADMIN);
+        Role::create(['name' => 'Settings Editor', 'guard_name' => 'web'])->givePermissionTo('Setting Update', 'User View List');
+
+        $this->actingAs($companyAdmin)
+            ->get($this->siteUrl('/ar/admin/users/add'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('roleOptions', fn ($options) => ! collect($options)->contains('value', 'Settings Editor')
+                    && ! collect($options)->contains('value', UserRole::SUPER_ADMIN->value)
+                    && collect($options)->contains('value', UserRole::COMPANY_ADMIN->value)));
+
+        $this->actingAs($companyAdmin)
+            ->post($this->siteUrl('/ar/admin/users'), [
+                'name' => 'Helper',
+                'email' => 'helper@example.com',
+                'password' => 'Strong-pass-2026',
+                'status' => UserStatus::ACTIVE->value,
+                'locale' => 'ar',
+                'role' => 'Settings Editor',
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'helper@example.com']);
+
+        $this->actingAs($companyAdmin)
+            ->put($this->siteUrl("/ar/admin/users/{$companyAdmin->id}"), [
+                'name' => $companyAdmin->name,
+                'email' => $companyAdmin->email,
+                'status' => UserStatus::ACTIVE->value,
+                'locale' => 'ar',
+                'role' => 'Settings Editor',
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertFalse($companyAdmin->fresh()->hasRole('Settings Editor'));
+        $this->assertFalse($companyAdmin->fresh()->can('Setting Update'));
+    }
+
+    public function test_a_user_has_exactly_one_role(): void
+    {
+        $superAdmin = $this->superAdmin();
+
+        $this->actingAs($superAdmin)
+            ->post($this->siteUrl('/ar/admin/users'), [
+                'name' => 'Two Roles',
+                'email' => 'two@example.com',
+                'password' => 'Strong-pass-2026',
+                'status' => UserStatus::ACTIVE->value,
+                'locale' => 'ar',
+                'role' => [UserRole::IT_ADMIN->value, UserRole::COMPANY_ADMIN->value],
+            ])
+            ->assertSessionHasErrors('role');
+
+        $this->assertDatabaseMissing('users', ['email' => 'two@example.com']);
+
+        $user = $this->userWithRole(UserRole::IT_ADMIN);
+
+        $this->actingAs($superAdmin)
+            ->put($this->siteUrl("/ar/admin/users/{$user->id}"), [
+                'name' => $user->name,
+                'email' => $user->email,
+                'status' => UserStatus::ACTIVE->value,
+                'locale' => 'ar',
+                'role' => UserRole::COMPANY_ADMIN->value,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame([UserRole::COMPANY_ADMIN->value], $user->fresh()->getRoleNames()->all());
+
+        $this->actingAs($superAdmin)
+            ->get($this->siteUrl("/ar/admin/users/{$user->id}/edit"))
+            ->assertInertia(fn (Assert $page) => $page->where('user.role', UserRole::COMPANY_ADMIN->value)->missing('user.roles'));
     }
 
     public function test_company_admin_cannot_edit_a_super_admin(): void
@@ -132,7 +212,7 @@ class UserPagesTest extends DatabaseTestCase
                 'email' => $superAdmin->email,
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
-                'roles' => [UserRole::COMPANY_ADMIN->value],
+                'role' => UserRole::COMPANY_ADMIN->value,
             ])
             ->assertForbidden();
 
@@ -173,9 +253,9 @@ class UserPagesTest extends DatabaseTestCase
                 'email' => $other->email,
                 'status' => UserStatus::ACTIVE->value,
                 'locale' => 'ar',
-                'roles' => [UserRole::COMPANY_ADMIN->value],
+                'role' => UserRole::COMPANY_ADMIN->value,
             ])
-            ->assertSessionHasErrors('roles');
+            ->assertSessionHasErrors('role');
 
         $this->actingAs($other)
             ->put($this->siteUrl("/ar/admin/users/{$other->id}"), [
@@ -183,7 +263,7 @@ class UserPagesTest extends DatabaseTestCase
                 'email' => $other->email,
                 'status' => UserStatus::INACTIVE->value,
                 'locale' => 'ar',
-                'roles' => [UserRole::SUPER_ADMIN->value],
+                'role' => UserRole::SUPER_ADMIN->value,
             ])
             ->assertSessionHasErrors('status');
 
@@ -201,7 +281,7 @@ class UserPagesTest extends DatabaseTestCase
             'password' => 'Secret-first-2026',
             'status' => UserStatus::ACTIVE->value,
             'locale' => 'ar',
-            'roles' => [UserRole::IT_ADMIN->value],
+            'role' => UserRole::IT_ADMIN->value,
         ]);
         $user = User::where('email', 'logged@example.com')->firstOrFail();
 
