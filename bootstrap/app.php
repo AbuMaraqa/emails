@@ -12,10 +12,30 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
+            \Modules\Core\Http\Middleware\SetRouteLocale::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        $middleware->redirectGuestsTo(fn () => route('login'));
+
+        $middleware->alias([
+            'staff' => \App\Http\Middleware\EnsureStaff::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // HTML requests: errors render inside the app, in the current language, with no stack
+        // trace outside debug mode. 422 and redirects keep their normal handling.
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
+            $status = $response->getStatusCode();
+
+            if ($request->expectsJson() || $request->is('api/*') || ! in_array($status, [403, 404, 419, 429, 500, 503], true)
+                || (config('app.debug') && $status === 500)) {
+                return $response;
+            }
+
+            return \Inertia\Inertia::render('Errors/Error', ['status' => $status, 'home' => url('/')])
+                ->toResponse($request)
+                ->setStatusCode($status);
+        });
     })->create();
