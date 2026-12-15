@@ -10,8 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Modules\Company\Enums\CompanyStatus;
 use Modules\Core\Entities\User;
+use Modules\Core\Services\ImageService;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\MediaLibrary\HasMedia;
@@ -110,6 +113,31 @@ class Company extends Model implements TranslatableContract, HasMedia
     public function isActive(): bool
     {
         return $this->status === CompanyStatus::ACTIVE;
+    }
+
+    /**
+     * The logo, re-encoded by ImageService as a PNG at most 600px wide (mail clients show PNG;
+     * no metadata survives). Replaces the previous one.
+     */
+    public function addLogo(UploadedFile $file): void
+    {
+        $path = ImageService::reencode($file->getRealPath(), 'png', 600);
+
+        $this->addMedia($path)
+            ->usingFileName(Str::random(20) . '.png')
+            ->toMediaCollection('logo');
+    }
+
+    /**
+     * The favicon: a 64×64 PNG cropped from the centre. Replaces the previous one.
+     */
+    public function addFavicon(UploadedFile $file): void
+    {
+        $path = ImageService::reencode($file->getRealPath(), 'png', 64, square: true);
+
+        $this->addMedia($path)
+            ->usingFileName(Str::random(20) . '.png')
+            ->toMediaCollection('favicon');
     }
 
     public function registerMediaCollections(): void

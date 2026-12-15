@@ -24,8 +24,9 @@ class ImageService
      * A new file decoded from $path and encoded again as $format (jpg, png or webp): no metadata
      * (EXIF, GPS, camera) survives, the orientation is applied, the longest side is at most $maxSide.
      * Anything that is not really an image fails to decode and throws. Returns the new file's path.
+     * With $square the image fills a $maxSide × $maxSide square instead, cropped from the centre (icons).
      */
-    public static function reencode(string $path, string $format = 'jpg', int $maxSide = 2000, int $quality = 85): string
+    public static function reencode(string $path, string $format = 'jpg', int $maxSide = 2000, int $quality = 85, bool $square = false): string
     {
         $manager = ImageManager::usingDriver(extension_loaded('imagick') ? ImagickDriver::class : GdDriver::class, autoOrientation: true, decodeAnimation: false, strip: true);
         // Read from the header before decoding: a small file can claim a huge image (a "pixel bomb").
@@ -40,7 +41,9 @@ class ImageService
         @unlink($base);
         $target = $base.'.'.$format;
 
-        $manager->decodePath($path)->scaleDown($maxSide, $maxSide)->save($target, quality: $quality);
+        $image = $manager->decodePath($path);
+        $square ? $image->cover($maxSide, $maxSide) : $image->scaleDown($maxSide, $maxSide);
+        $image->save($target, quality: $quality);
 
         return $target;
     }

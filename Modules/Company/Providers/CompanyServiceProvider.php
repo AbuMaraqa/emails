@@ -3,7 +3,10 @@
 namespace Modules\Company\Providers;
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Modules\Company\Entities\Company;
+use Modules\Company\Policies\CompanyPolicy;
 use Nwidart\Modules\Traits\PathNamespace;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -26,6 +29,8 @@ class CompanyServiceProvider extends ServiceProvider
         $this->registerTranslations();
         $this->registerConfig();
         $this->registerViews();
+
+        Gate::policy(Company::class, CompanyPolicy::class);
     }
 
     /**
