@@ -5,9 +5,11 @@ namespace Modules\Core\Providers;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Entities\User;
+use Modules\Core\Policies\RolePolicy;
 use Modules\Core\Policies\UserPolicy;
 use Illuminate\Support\ServiceProvider;
 use Nwidart\Modules\Traits\PathNamespace;
+use Spatie\Permission\Models\Role;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
@@ -31,6 +33,7 @@ class CoreServiceProvider extends ServiceProvider
         $this->registerViews();
 
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(Role::class, RolePolicy::class);
     }
 
     /**

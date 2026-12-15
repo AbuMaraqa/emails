@@ -30,6 +30,7 @@ class SidebarServiceProvider extends ServiceProvider
         $sidebar->add((new SidebarItem('Dashboard', 'home', [], 'dashboard', 0))->section('Overview'));
 
         $sidebar->add((new SidebarItem('Users', 'users', ['User View List'], 'users.index', 70))->section('Administration'));
+        $sidebar->add((new SidebarItem('Roles And Permissions', 'roles', ['Roles And Permissions View List'], 'roles.index', 71))->section('Administration'));
     }
 
     /**

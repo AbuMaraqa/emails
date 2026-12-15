@@ -50,6 +50,14 @@ enum UserRole: string
         return array_map(fn (self $role) => $role->value, self::cases());
     }
 
+    /**
+     * Whether the code looks this role up by its name: it keeps that name and is never deleted.
+     */
+    public static function isSystem(string $name): bool
+    {
+        return self::tryFrom($name) !== null;
+    }
+
     public static function options(): array
     {
         return collect(self::cases())
