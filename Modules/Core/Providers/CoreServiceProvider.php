@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Core\Entities\User;
 use Modules\Core\Policies\RolePolicy;
 use Modules\Core\Policies\UserPolicy;
+use Modules\Core\Support\CurrentCompany;
 use Illuminate\Support\ServiceProvider;
 use Nwidart\Modules\Traits\PathNamespace;
 use Spatie\Permission\Models\Role;
@@ -41,6 +42,8 @@ class CoreServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->singleton(CurrentCompany::class);
+
         $this->app->register(EventServiceProvider::class);
         $this->app->register(RouteServiceProvider::class);
         $this->app->register(SidebarServiceProvider::class);

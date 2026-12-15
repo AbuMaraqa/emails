@@ -7,6 +7,7 @@ import { Menu, Search } from '@/lib/icons';
 import { useSidebar } from '@/lib/useSidebar';
 
 import CommandSearch from './CommandSearch.vue';
+import CompanySwitcher from './CompanySwitcher.vue';
 import SidebarBrand from './SidebarBrand.vue';
 import UserDropdown from './UserDropdown.vue';
 
@@ -56,6 +57,7 @@ const iconButton = buttonClasses({ variant: 'ghost', size: 'icon-md', class: 'ro
                 <span class="flex items-center gap-1" dir="ltr"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">K</kbd></span>
             </button>
             <button type="button" :class="[iconButton, 'xl:hidden']" :aria-label="t('Search')" title="Ctrl+K" @click="searchOpen = true"><Search /></button>
+            <CompanySwitcher />
             <span class="mx-1 hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
             <UserDropdown />
         </div>

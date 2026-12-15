@@ -4,6 +4,7 @@ namespace Modules\Company\Entities;
 
 use Astrotomic\Translatable\Contracts\Translatable as TranslatableContract;
 use Astrotomic\Translatable\Translatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -77,6 +78,20 @@ class Company extends Model implements TranslatableContract, HasMedia
             ->dontLogEmptyChanges() // عدم حفظ سجلات فارغة
             ->setDescriptionForEvent(fn (string $eventName) => "This model has been {$eventName} and value ")
             ->useLogName(class_basename($this));
+    }
+
+    /**
+     * Anyone but a Super Admin reaches only their own companies: another company's id is a 404.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('allowed', function (Builder $query): void {
+            $user = auth()->user();
+
+            if ($user instanceof User && ! $user->isSuperAdmin()) {
+                $query->whereIn($query->qualifyColumn('id'), $user->companyIds());
+            }
+        });
     }
 
     public function createdBy(): BelongsTo

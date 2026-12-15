@@ -109,7 +109,9 @@ class User extends Authenticatable implements HasMedia
      */
     public function companyIds(): array
     {
+        // بلا نطاق Company: هذا النطاق نفسه يقرأ companyIds()
         return $this->companyIdsCache ??= $this->companies()
+            ->withoutGlobalScope('allowed')
             ->pluck(config('company.table_prefix') . 'companies.id')
             ->map(fn ($id) => (int) $id)
             ->values()

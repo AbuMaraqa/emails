@@ -7,7 +7,9 @@ use App\Support\Locales;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
+use Modules\Company\Entities\Company;
 use Modules\Core\Services\SidebarService;
+use Modules\Core\Support\CurrentCompany;
 use Modules\Core\Support\DashboardTheme;
 use Throwable;
 use Tighten\Ziggy\Ziggy;
@@ -49,6 +51,16 @@ class HandleInertiaRequests extends Middleware
                 'roles' => $request->user()->getRoleNames(),
                 'permissions' => $request->user()->getAllPermissions()->pluck('name'),
             ] : null],
+            // The companies the switcher offers (Company's scope keeps them to the user's own) and the current one.
+            'companies' => fn () => $request->user()
+                ? Company::query()->with('translations')->get()
+                    ->map(fn (Company $company) => ['id' => $company->id, 'name' => (string) $company->name])
+                    ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)
+                    ->values()
+                : [],
+            'currentCompany' => fn () => $request->user() && ($company = app(CurrentCompany::class)->company())
+                ? ['id' => $company->id, 'name' => (string) $company->name]
+                : null,
             'locale' => fn () => app()->getLocale(),
             'dir' => fn () => Locales::isRtl() ? 'rtl' : 'ltr',
             'locales' => fn () => collect(config('app.locales'))

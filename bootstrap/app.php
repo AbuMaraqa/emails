@@ -22,6 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => \App\Http\Middleware\EnsureActiveUser::class,
             'staff' => \App\Http\Middleware\EnsureStaff::class,
+            'company' => \App\Http\Middleware\SetCurrentCompany::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
