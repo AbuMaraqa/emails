@@ -1,11 +1,87 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import './admin.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
+@source '../../Modules/*/resources/js/**/*.vue';
+
+:root {
+    /* The panel's font: Latin in Montserrat, Arabic in Tajawal (the fonts link in app.blade.php). */
+    --font-sans: 'Montserrat', 'Tajawal', system-ui, sans-serif;
+
+    --ink: #1d2939;
+    --muted: #667085;
+    --line: #e4e7ec;
+    --surface: #f9fafb;
+    --card: #ffffff;
+    /* The admin page behind the cards. */
+    --canvas: #ffffff;
+}
+
+.dark {
+    /* Native controls (checkboxes, selects, date pickers, scrollbars) follow the theme. */
+    color-scheme: dark;
+    --ink: #eef0f5;
+    --muted: #9ba3b8;
+    --line: #232a3d;
+    --surface: #181d2b;
+    --card: #11151f;
+    --canvas: #0b0e15;
+}
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Admin (resources/css/admin.css). */
+    --color-canvas: var(--canvas);
+    --color-brand: var(--color-brand-500);
+    --color-brand-contrast: #ffffff;
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-surface: var(--surface);
+    --color-card: var(--card);
+    --color-danger: var(--color-error-600);
+    --color-danger-50: var(--color-error-50);
+    --color-warning: var(--color-warning-700);
+    --color-warning-50: var(--color-warning-50);
+    --color-success: var(--color-success-700);
+    --color-success-50: var(--color-success-50);
+    --color-info: var(--color-blue-light-700);
+    --color-info-50: var(--color-blue-light-50);
+    --radius-control: 0.5rem;
+}
+
+@layer base {
+    html {
+        font-family: var(--font-sans);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+    }
+
+    [dir='rtl'] input:is([type='email'], [type='tel'], [type='url'], [type='number'], [type='password'], [type='date']) {
+        direction: ltr;
+        text-align: right;
+    }
+
+    /* A page form fills the height left, so its action bar sits on the bottom edge of the screen. */
+    form:has(> [data-form-actions]) {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--color-brand-500);
+        outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        * {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+        }
+    }
+}
+
+@utility tabular {
+    font-variant-numeric: tabular-nums;
 }
