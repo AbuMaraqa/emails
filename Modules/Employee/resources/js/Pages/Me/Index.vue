@@ -2,11 +2,15 @@
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import type { ExistingImage } from '@/Components/form/ImageUpload.vue';
+import type { Option } from '@/Components/form/SelectInput.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Card from '@/Components/ui/Card.vue';
 import EmployeeLayout from '@/Layouts/EmployeeLayout.vue';
 import { t } from '@/lib/i18n';
 import { Buildings, ExternalLink, Letter, Phone, Smartphone, UserRound } from '@/lib/icons';
+
+import ProfileForm, { type LastRequest, type ProfileValues } from './parts/ProfileForm.vue';
 
 defineOptions({ layout: EmployeeLayout });
 
@@ -35,7 +39,15 @@ interface MailAccount {
     quota_mb: number | null;
 }
 
-const props = defineProps<{ employee: Profile; accounts: MailAccount[] }>();
+const props = defineProps<{
+    employee: Profile;
+    accounts: MailAccount[];
+    form: ProfileValues;
+    proposedPhoto: ExistingImage[];
+    approvalRequired: boolean;
+    lastRequest: LastRequest | null;
+    platformOptions: Option[];
+}>();
 
 /** AccountStatus: 1 active, 2 suspended, 9 deleted on the server, 0 pending. */
 function statusTone(status: number): 'success' | 'warning' | 'danger' | 'neutral' {
@@ -129,6 +141,6 @@ const contacts = computed(() =>
             </ul>
         </Card>
 
-        <p class="text-center text-sm text-muted">{{ t('To change these details, ask your company\'s admin.') }}</p>
+        <ProfileForm :values="form" :proposed-photo="proposedPhoto" :approval-required="approvalRequired" :last-request="lastRequest" :platform-options="platformOptions" />
     </div>
 </template>

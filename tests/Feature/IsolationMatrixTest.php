@@ -10,6 +10,8 @@ use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Employee\Entities\Department;
 use Modules\Employee\Entities\Employee;
+use Modules\Employee\Entities\ProfileRequest;
+use Modules\Employee\Enums\ProfileRequestStatus;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
 use Spatie\Permission\Models\Permission;
@@ -25,7 +27,7 @@ class IsolationMatrixTest extends DatabaseTestCase
 {
     use MakesCompanies;
 
-    private const TENANT_PARAMETERS = ['company', 'department', 'employee', 'domain', 'account'];
+    private const TENANT_PARAMETERS = ['company', 'department', 'employee', 'domain', 'account', 'profileRequest'];
 
     public function test_every_route_with_a_record_of_another_company_is_404(): void
     {
@@ -39,8 +41,9 @@ class IsolationMatrixTest extends DatabaseTestCase
 
         $routes = $this->tenantRoutes();
 
-        // Edit, update and destroy of the five entities at least.
-        $this->assertGreaterThanOrEqual(15, $routes->count());
+        // Edit, update and destroy of the five entities at least, approve and reject of a request.
+        $this->assertGreaterThanOrEqual(17, $routes->count());
+        $this->assertEqualsCanonicalizing(self::TENANT_PARAMETERS, $routes->map(fn (RoutingRoute $route) => $route->parameterNames()[1])->unique()->values()->all());
 
         foreach ($routes as $route) {
             $parameter = $route->parameterNames()[1];
@@ -53,8 +56,10 @@ class IsolationMatrixTest extends DatabaseTestCase
         }
 
         foreach ($foreign as $parameter => $record) {
-            $this->assertNotNull($record->newQueryWithoutScopes()->whereNull('deleted_at')->find($record->getKey()), "The other company's {$parameter} must be untouched.");
+            $this->assertNotNull($record->newQueryWithoutScopes()->when(method_exists($record, 'trashed'), fn ($query) => $query->whereNull('deleted_at'))->find($record->getKey()), "The other company's {$parameter} must be untouched.");
         }
+
+        $this->assertSame(ProfileRequestStatus::PENDING, $foreign['profileRequest']->fresh()->status);
     }
 
     /**
@@ -95,7 +100,7 @@ class IsolationMatrixTest extends DatabaseTestCase
     /**
      * One record of every company-owned entity.
      *
-     * @return array{company: Company, department: Department, employee: Employee, domain: Domain, account: Account}
+     * @return array{company: Company, department: Department, employee: Employee, domain: Domain, account: Account, profileRequest: ProfileRequest}
      */
     private function recordsOf(Company $company, string $domainName): array
     {
@@ -116,6 +121,9 @@ class IsolationMatrixTest extends DatabaseTestCase
         $account = new Account(['domain_id' => $domain->id, 'local_part' => 'shadi']);
         $account->save();
 
-        return compact('company', 'department', 'employee', 'domain', 'account');
+        $profileRequest = new ProfileRequest(['company_id' => $company->id, 'employee_id' => $employee->id, 'changes' => ['extension' => ['old' => null, 'new' => '100']]]);
+        $profileRequest->save();
+
+        return compact('company', 'department', 'employee', 'domain', 'account', 'profileRequest');
     }
 }

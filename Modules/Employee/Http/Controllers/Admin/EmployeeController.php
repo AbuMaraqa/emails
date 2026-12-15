@@ -93,7 +93,8 @@ class EmployeeController extends Controller
             $this->fillTranslations($employee, $data);
             $employee->save();
 
-            $this->saveLinks($employee, $data);
+            // The form always sends the whole list.
+            $employee->replaceSocialLinks($data['social_links'] ?? []);
             $this->savePhoto($employee, $request, $data);
         });
 
@@ -162,7 +163,8 @@ class EmployeeController extends Controller
             $this->fillTranslations($employee, $data);
             $employee->save();
 
-            $this->saveLinks($employee, $data);
+            // The form always sends the whole list.
+            $employee->replaceSocialLinks($data['social_links'] ?? []);
             $this->savePhoto($employee, $request, $data);
         });
 
@@ -311,24 +313,6 @@ class EmployeeController extends Controller
                 'last_name' => $data['translations'][$locale]['last_name'],
                 'job_title' => ($data['translations'][$locale]['job_title'] ?? null) ?: null,
                 'work_location' => ($data['translations'][$locale]['work_location'] ?? null) ?: null,
-            ]);
-        }
-    }
-
-    /**
-     * The links in the order they were given; the form always sends the whole list.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private function saveLinks(Employee $employee, array $data): void
-    {
-        $employee->socialLinks()->delete();
-
-        foreach (array_values($data['social_links'] ?? []) as $index => $link) {
-            $employee->socialLinks()->create([
-                'platform' => $link['platform'],
-                'url' => $link['url'],
-                'sort_order' => $index,
             ]);
         }
     }

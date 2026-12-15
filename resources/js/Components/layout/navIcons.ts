@@ -9,6 +9,7 @@ import EmployeesIcon from '~icons/solar/users-group-two-rounded-bold-duotone';
 import HomeIcon from '~icons/solar/home-2-bold-duotone';
 import MailIcon from '~icons/solar/letter-bold-duotone';
 import MailboxesIcon from '~icons/solar/mailbox-bold-duotone';
+import ProfileRequestsIcon from '~icons/solar/user-check-rounded-bold-duotone';
 import RolesIcon from '~icons/solar/shield-user-bold-duotone';
 import SettingsIcon from '~icons/solar/settings-bold-duotone';
 import SignaturesIcon from '~icons/solar/pen-new-square-bold-duotone';
@@ -23,6 +24,7 @@ export const navIcons: Record<string, Component> = {
     employees: EmployeesIcon,
     mail: MailIcon,
     mailboxes: MailboxesIcon,
+    'profile-requests': ProfileRequestsIcon,
     signatures: SignaturesIcon,
     users: UsersIcon,
     roles: RolesIcon,

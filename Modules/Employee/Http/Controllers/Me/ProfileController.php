@@ -3,10 +3,16 @@
 namespace Modules\Employee\Http\Controllers\Me;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Employee\Entities\Employee;
+use Modules\Employee\Entities\ProfileRequest;
 use Modules\Employee\Entities\SocialLink;
+use Modules\Employee\Enums\ProfileRequestStatus;
+use Modules\Employee\Enums\SocialPlatform;
+use Modules\Employee\Http\Requests\Me\ProfileRequest as UpdateRequest;
 use Modules\Mail\Entities\Account;
 
 /**
@@ -59,6 +65,51 @@ class ProfileController extends Controller
                     'quota_mb' => $account->quota_mb,
                 ])
                 ->all(),
+            ...$this->editForm($employee),
         ]);
+    }
+
+    /**
+     * Sends the employee's changes to a reviewer, or applies them at once, as the company chose.
+     */
+    public function update(UpdateRequest $request): RedirectResponse
+    {
+        $status = $request->user()->employee->submitProfile($request->validated(), $request->file('photo'));
+
+        return back()->with('success', match ($status) {
+            ProfileRequestStatus::PENDING => __('Your changes were sent for approval.'),
+            ProfileRequestStatus::APPROVED => __('Your details are updated.'),
+            default => __('Nothing differs from your current details, so nothing waits for approval.'),
+        });
+    }
+
+    /**
+     * The form of the self-editable fields and the state of the last request. While one waits, the
+     * form shows what was asked for: sending it again replaces it.
+     *
+     * @return array<string, mixed>
+     */
+    private function editForm(Employee $employee): array
+    {
+        $lastRequest = $employee->profileRequests()->with('media')->first();
+        $waiting = $lastRequest instanceof ProfileRequest && $lastRequest->isPending() ? $lastRequest : null;
+        $asked = array_map(fn (array $change) => $change['new'], $waiting?->getAttribute('changes') ?? []);
+        $values = $employee->selfEditableValues();
+
+        return [
+            'form' => [...$values, ...array_intersect_key($asked, $values)],
+            'proposedPhoto' => ($url = $waiting?->photoUrl()) ? [['id' => 'proposed', 'url' => $url]] : [],
+            'approvalRequired' => (bool) $employee->company?->profile_approval_required,
+            'lastRequest' => $lastRequest === null ? null : [
+                'status' => $lastRequest->status->value,
+                'review_note' => $lastRequest->review_note,
+                'created_at' => $lastRequest->created_at?->format('Y-m-d H:i'),
+                'reviewed_at' => $lastRequest->reviewed_at?->format('Y-m-d H:i'),
+            ],
+            'platformOptions' => collect(SocialPlatform::cases())
+                ->map(fn (SocialPlatform $platform) => ['value' => $platform->value, 'label' => $platform->getLabel()])
+                ->values()
+                ->all(),
+        ];
     }
 }

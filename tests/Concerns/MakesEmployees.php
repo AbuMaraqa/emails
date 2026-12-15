@@ -3,6 +3,8 @@
 namespace Tests\Concerns;
 
 use Modules\Company\Entities\Company;
+use Modules\Core\Entities\User;
+use Modules\Core\Enums\UserRole;
 use Modules\Employee\Entities\Department;
 use Modules\Employee\Entities\Employee;
 
@@ -38,5 +40,21 @@ trait MakesEmployees
         $employee->save();
 
         return $employee;
+    }
+
+    /**
+     * An employee with a sign-in of their own (password "password").
+     *
+     * @return array{0: Employee, 1: User}
+     */
+    protected function linkedEmployee(Company $company, string $firstName, array $attributes = []): array
+    {
+        $user = User::factory()->create();
+        $user->assignRole(UserRole::EMPLOYEE->value);
+        $user->companies()->attach($company->id);
+
+        $employee = $this->makeEmployee($company, $firstName, 'Test', ['user_id' => $user->id, ...$attributes]);
+
+        return [$employee, $user];
     }
 }

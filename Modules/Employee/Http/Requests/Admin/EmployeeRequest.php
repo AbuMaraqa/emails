@@ -39,6 +39,11 @@ class EmployeeRequest extends FormRequest
             app(CurrentCompany::class)->require();
         }
 
+        $this->trimTexts();
+    }
+
+    protected function trimTexts(): void
+    {
         foreach (['employee_number', 'work_phone', 'mobile_phone', 'extension', 'website'] as $key) {
             if (is_string($this->input($key))) {
                 $value = trim($this->input($key));

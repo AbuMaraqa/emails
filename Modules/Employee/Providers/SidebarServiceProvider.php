@@ -22,6 +22,7 @@ class SidebarServiceProvider extends ServiceProvider
 
         $sidebar->add((new SidebarItem('Departments', 'departments', ['Department View List'], 'departments.index', 12))->section('Directory'));
         $sidebar->add((new SidebarItem('Employees', 'employees', ['Employee View List'], 'employees.index', 14))->section('Directory'));
+        $sidebar->add((new SidebarItem('Profile requests', 'profile-requests', ['Employee Profile Request Review'], 'profile-requests.index', 16))->section('Directory'));
     }
 
     /**

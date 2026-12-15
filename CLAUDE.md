@@ -47,7 +47,7 @@ users, roles, profile + 2FA, settings, activity log. Phases 2-5 done (plan
 `docs/superpowers/plans/2026-12-15-phases-2-5-directory-and-mail.md`): `Company` (companies, company
 switcher), `Employee` (departments, employees, CSV, `/me`, invitations), `Mail` (domains, read-only DNS
 checks, mail account records, `MailServerProviderInterface` bound to `ManualProvider`: every server action
-answers `unsupported`). Next: phase 6, the Signature module. Employee profile requests (spec 5.3) are not built yet.
+answers `unsupported`). Next: phase 6, the Signature module.
 
 - Security rules already enforced by tests: only a Super Admin gives/edits Super Admin; the last active
   Super Admin cannot be deleted, demoted or deactivated; a non-Super Admin grants only permissions they
@@ -60,6 +60,8 @@ answers `unsupported`). Next: phase 6, the Signature module. Employee profile re
   console use `forCompany()` / `withoutCompanyScope()`), `exists` rules go through `CurrentCompany::exists()`,
   another company's record is 404. `tests/Feature/IsolationMatrixTest.php` walks every admin route that takes a
   company-owned record: add a new entity's parameter to it.
+- Employee profile requests: an employee edits only `Employee::SELF_EDITABLE` at `/me`; the company setting decides
+  whether it waits as a `ProfileRequest` (one pending per employee, approve/reject on the model) or applies at once.
 - Never run `migrate:fresh` or `--env=testing` on the dev database (there is no `.env.testing`): `php artisan
   migrate`, then `php artisan db:seed` (additive) for new permissions.
 - Page names are module-first: `Core/Users/Index` → `Modules/Core/resources/js/Pages/Users/Index.vue`.

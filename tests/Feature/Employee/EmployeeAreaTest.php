@@ -5,11 +5,9 @@ namespace Tests\Feature\Employee;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
-use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
-use Modules\Employee\Entities\Employee;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\MakesEmployees;
 use Tests\DatabaseTestCase;
@@ -178,21 +176,5 @@ class EmployeeAreaTest extends DatabaseTestCase
         $this->assertNull($foreignEmployee->fresh()->user_id);
         $this->assertFalse(User::query()->where('email', 'stranger@foreign.ps')->exists());
         Notification::assertNothingSent();
-    }
-
-    /**
-     * An employee with a sign-in of their own (password "password").
-     *
-     * @return array{0: Employee, 1: User}
-     */
-    private function linkedEmployee(Company $company, string $firstName, array $attributes = []): array
-    {
-        $user = User::factory()->create();
-        $user->assignRole(UserRole::EMPLOYEE->value);
-        $user->companies()->attach($company->id);
-
-        $employee = $this->makeEmployee($company, $firstName, 'Test', ['user_id' => $user->id, ...$attributes]);
-
-        return [$employee, $user];
     }
 }

@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\URL;
@@ -21,6 +22,7 @@ use Modules\Core\Enums\UserStatus;
 use Modules\Core\Services\ImageService;
 use Modules\Core\Traits\BelongsToCompany;
 use Modules\Employee\Enums\EmployeeStatus;
+use Modules\Employee\Enums\ProfileRequestStatus;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountType;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
@@ -46,6 +48,9 @@ class Employee extends Model implements TranslatableContract, HasMedia
 
     /** The photo sizes, square, in pixels. */
     public const PHOTO_CONVERSIONS = ['avatar' => 96, 'signature' => 176, 'thumb' => 48];
+
+    /** What employees change themselves at /me; everything else is the admin's. */
+    public const SELF_EDITABLE = ['work_phone', 'mobile_phone', 'extension', 'social_links', 'photo'];
 
     public function __construct(array $attributes = [])
     {
@@ -162,6 +167,170 @@ class Employee extends Model implements TranslatableContract, HasMedia
     public function socialLinks(): HasMany
     {
         return $this->hasMany(SocialLink::class, 'employee_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * The changes the employee asked for at /me, newest first.
+     */
+    public function profileRequests(): HasMany
+    {
+        return $this->hasMany(ProfileRequest::class, 'employee_id')->latest('id');
+    }
+
+    /**
+     * Replaces the links with these, in the order given.
+     *
+     * @param  list<array{platform: int, url: string}>  $links
+     */
+    public function replaceSocialLinks(array $links): void
+    {
+        $this->socialLinks()->delete();
+
+        foreach (array_values($links) as $index => $link) {
+            $this->socialLinks()->create([
+                'platform' => $link['platform'],
+                'url' => $link['url'],
+                'sort_order' => $index,
+            ]);
+        }
+
+        $this->unsetRelation('socialLinks');
+    }
+
+    /**
+     * The self-editable fields as they are now, the photo aside.
+     *
+     * @return array{work_phone: ?string, mobile_phone: ?string, extension: ?string, social_links: list<array{platform: int, url: string}>}
+     */
+    public function selfEditableValues(): array
+    {
+        return [
+            'work_phone' => $this->work_phone,
+            'mobile_phone' => $this->mobile_phone,
+            'extension' => $this->extension,
+            'social_links' => $this->socialLinks
+                ->map(fn (SocialLink $link) => ['platform' => $link->platform->value, 'url' => $link->url])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * What the employee sends from /me. The company decides: the changes wait for a reviewer
+     * (PENDING) or are applied at once (APPROVED). Null when nothing differs from the record. A
+     * new submission takes the place of the one still waiting, as a new row, so a reviewer never
+     * approves values they have not seen; a photo that waits goes along unless it is taken back
+     * (`remove_photo`). Keys that are not self-editable are ignored; a missing key changes nothing.
+     *
+     * @param  array<string, mixed>  $data  validated by Http\Requests\Me\ProfileRequest
+     */
+    public function submitProfile(array $data, ?UploadedFile $photo = null): ?ProfileRequestStatus
+    {
+        return DB::transaction(function () use ($data, $photo): ?ProfileRequestStatus {
+            $employee = static::withoutCompanyScope()->lockForUpdate()->findOrFail($this->id);
+            $waiting = $employee->profileRequests()->where('status', ProfileRequestStatus::PENDING)->first();
+
+            if ($photo === null && ! ($data['remove_photo'] ?? false)) {
+                $photo = $waiting?->getFirstMedia('photo');
+            }
+
+            $changes = $employee->profileChanges($data, $photo !== null);
+
+            if ($changes === []) {
+                $waiting?->delete();
+
+                return null;
+            }
+
+            if (! $employee->company->profile_approval_required) {
+                $employee->applyProfileChanges($changes, $photo);
+                $waiting?->delete();
+
+                return ProfileRequestStatus::APPROVED;
+            }
+
+            $request = $employee->profileRequests()->create([
+                'company_id' => $employee->company_id,
+                'changes' => $changes,
+            ]);
+
+            if ($photo instanceof Media) {
+                $photo->move($request, 'photo');
+            } elseif ($photo !== null) {
+                $request->addPhoto($photo);
+            }
+
+            $waiting?->delete();
+
+            return ProfileRequestStatus::PENDING;
+        });
+    }
+
+    /**
+     * Puts profile changes on the record: the self-editable fields named in $changes, no others.
+     * The phones are audited with the model; links and photo, which are not its columns, in an
+     * entry of their own.
+     *
+     * @param  array<string, array{old: mixed, new: mixed}>  $changes
+     */
+    public function applyProfileChanges(array $changes, UploadedFile|Media|null $photo = null): void
+    {
+        $old = [...$this->selfEditableValues(), 'photo' => $this->hasMedia('photo')];
+        $new = array_map(fn (array $change) => $change['new'], Arr::only($changes, self::SELF_EDITABLE));
+
+        $this->update(Arr::except($new, ['social_links', 'photo']));
+
+        if (isset($new['social_links'])) {
+            $this->replaceSocialLinks($new['social_links']);
+        }
+
+        if ($photo instanceof Media) {
+            $photo->move($this, 'photo');
+        } elseif ($photo !== null) {
+            $this->addPhoto($photo);
+        }
+
+        $logged = Arr::only($new, ['social_links', 'photo']);
+
+        if ($logged !== []) {
+            activity(class_basename($this))
+                ->performedOn($this)
+                ->causedBy(auth()->user())
+                ->event('updated')
+                ->withChanges(['old' => array_intersect_key($old, $logged), 'attributes' => $logged])
+                ->log('The links or photo of this employee were changed from the employee area');
+        }
+    }
+
+    /**
+     * Old and new of every self-editable field that differs from the record.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{old: mixed, new: mixed}>
+     */
+    private function profileChanges(array $data, bool $newPhoto): array
+    {
+        $changes = [];
+
+        foreach ($this->selfEditableValues() as $field => $old) {
+            if (! array_key_exists($field, $data)) {
+                continue;
+            }
+
+            $new = $field === 'social_links'
+                ? array_map(fn (array $link) => ['platform' => (int) $link['platform'], 'url' => $link['url']], array_values($data[$field] ?? []))
+                : (blank($data[$field]) ? null : $data[$field]);
+
+            if ($new !== $old) {
+                $changes[$field] = ['old' => $old, 'new' => $new];
+            }
+        }
+
+        if ($newPhoto) {
+            $changes['photo'] = ['old' => $this->hasMedia('photo'), 'new' => true];
+        }
+
+        return $changes;
     }
 
     /**

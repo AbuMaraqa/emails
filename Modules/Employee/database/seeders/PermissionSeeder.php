@@ -27,6 +27,7 @@ class PermissionSeeder extends Seeder
             'Employee Update',
             'Employee Delete',
             'Employee View',
+            'Employee Profile Request Review',
         ],
         'IT Admin' => [
             'Employee View List',
@@ -91,6 +92,11 @@ class PermissionSeeder extends Seeder
                 'name' => 'Employee View',
                 'guard_name' => 'web',
                 'module_name' => 'Employee Management',
+            ],
+            [
+                'name' => 'Employee Profile Request Review',
+                'guard_name' => 'web',
+                'module_name' => 'Employee Profile Request Management',
             ],
         ];
 

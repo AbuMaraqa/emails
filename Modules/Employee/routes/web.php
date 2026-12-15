@@ -6,6 +6,7 @@ use Modules\Employee\Entities\Employee;
 use Modules\Employee\Http\Controllers\Admin\DepartmentController;
 use Modules\Employee\Http\Controllers\Admin\EmployeeController;
 use Modules\Employee\Http\Controllers\Admin\InvitationController;
+use Modules\Employee\Http\Controllers\Admin\ProfileRequestController;
 use Modules\Employee\Http\Controllers\EmployeePhotoController;
 use Modules\Employee\Http\Controllers\Me\ProfileController;
 
@@ -14,6 +15,11 @@ Route::get('/media/employees/{uuid}/{conversion}', [EmployeePhotoController::cla
     ->whereUuid('uuid')
     ->whereIn('conversion', ['original', ...array_keys(Employee::PHOTO_CONVERSIONS)])
     ->name('employee-photos.show');
+
+// A photo an employee proposed: signed links only.
+Route::get('/media/profile-requests/{uuid}', [EmployeePhotoController::class, 'proposed'])
+    ->whereUuid('uuid')
+    ->name('profile-request-photos.show');
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
     Route::prefix('admin')->middleware(['active', 'staff', 'company'])->group(function () {
@@ -39,10 +45,17 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::delete('/{employee}', 'destroy')->whereNumber('employee')->name('destroy')->can('Employee Delete');
             Route::post('/{employee}/invite', [InvitationController::class, 'store'])->whereNumber('employee')->name('invite')->middleware('throttle:10,1')->can('Employee Update');
         });
+
+        Route::prefix('profile-requests')->name('profile-requests.')->controller(ProfileRequestController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->can('Employee Profile Request Review');
+            Route::post('/{profileRequest}/approve', 'approve')->whereNumber('profileRequest')->name('approve')->can('Employee Profile Request Review');
+            Route::post('/{profileRequest}/reject', 'reject')->whereNumber('profileRequest')->name('reject')->can('Employee Profile Request Review');
+        });
     });
 
     // The employee's own area: never an id in the URL, everything comes from the signed-in user.
     Route::prefix('me')->name('me.')->middleware(['active', 'employee'])->group(function () {
         Route::get('/', [ProfileController::class, 'index'])->name('index');
+        Route::put('/', [ProfileController::class, 'update'])->name('update')->middleware('throttle:20,1');
     });
 });
