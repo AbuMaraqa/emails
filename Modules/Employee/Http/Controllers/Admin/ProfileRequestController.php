@@ -16,6 +16,7 @@ use Modules\Core\Support\CurrentCompany;
 use Modules\Employee\Entities\ProfileRequest;
 use Modules\Employee\Enums\ProfileRequestStatus;
 use Modules\Employee\Enums\SocialPlatform;
+use Modules\Employee\Http\Requests\Admin\RejectProfileRequest;
 use Spatie\QueryBuilder\AllowedFilter;
 
 class ProfileRequestController extends Controller
@@ -71,16 +72,12 @@ class ProfileRequestController extends Controller
         );
     }
 
-    public function reject(Request $request, ProfileRequest $profileRequest): RedirectResponse
+    public function reject(RejectProfileRequest $request, ProfileRequest $profileRequest): RedirectResponse
     {
         $this->authorize('review', $profileRequest);
 
-        $data = $request->validate([
-            'note' => ['nullable', 'string', 'max:1000'],
-        ], [], ['note' => __('Note to the employee')]);
-
         return $this->review(
-            fn () => $profileRequest->reject($request->user(), $data['note'] ?? null),
+            fn () => $profileRequest->reject($request->user(), $request->validated('note')),
             __('Request rejected.'),
         );
     }

@@ -11,6 +11,9 @@ use Modules\Company\Enums\CompanyStatus;
 
 class CompanyRequest extends FormRequest
 {
+    /** The logo and the favicon. The form checks a chosen file with the same limits (UploadLimits). */
+    public const IMAGE_RULES = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'];
+
     /**
      * The route's `can` middleware checked the permission; the policy decides on this company
      * (a new one: Super Admin only).
@@ -46,7 +49,6 @@ class CompanyRequest extends FormRequest
     public function rules(): array
     {
         $company = $this->route('company');
-        $image = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048', 'dimensions:max_width=4000,max_height=4000'];
 
         $rules = [
             // The slug column is unique among deleted companies too.
@@ -56,8 +58,8 @@ class CompanyRequest extends FormRequest
             'primary_color' => ['required', 'regex:/^#[0-9A-F]{6}$/'],
             'secondary_color' => ['required', 'regex:/^#[0-9A-F]{6}$/'],
             'profile_approval_required' => ['required', 'boolean'],
-            'logo' => $image,
-            'favicon' => $image,
+            'logo' => self::IMAGE_RULES,
+            'favicon' => self::IMAGE_RULES,
             'remove_logo' => ['boolean'],
             'remove_favicon' => ['boolean'],
         ];

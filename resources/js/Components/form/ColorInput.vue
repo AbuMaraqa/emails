@@ -3,7 +3,7 @@ import { computed, useId } from 'vue';
 
 import Field from './Field.vue';
 
-defineProps<{ label?: string; error?: string; hint?: string; required?: boolean }>();
+defineProps<{ name?: string; label?: string; error?: string; hint?: string; required?: boolean }>();
 
 const model = defineModel<string | null>();
 const id = useId();
@@ -13,7 +13,7 @@ const swatch = computed(() => (/^#[0-9a-f]{6}$/i.test(model.value ?? '') ? model
 </script>
 
 <template>
-    <Field :id="id" :label="label" :error="error" :hint="hint" :required="required">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="error" :hint="hint" :required="required">
         <div class="flex items-center gap-2">
             <input type="color" :value="swatch" :aria-label="label" class="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-gray-300 bg-card p-1 dark:border-gray-700" @input="model = ($event.target as HTMLInputElement).value" />
             <input
@@ -23,9 +23,10 @@ const swatch = computed(() => (/^#[0-9a-f]{6}$/i.test(model.value ?? '') ? model
                 dir="ltr"
                 maxlength="9"
                 placeholder="#000000"
-                :aria-invalid="!!error"
+                :aria-invalid="invalid"
+                :aria-describedby="describedBy"
                 class="h-10 w-full min-w-0 rounded-lg border bg-card px-3 text-sm text-gray-800 shadow-theme-xs outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/20 dark:bg-gray-900 dark:text-white/90"
-                :class="error ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'"
+                :class="invalid ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'"
             />
         </div>
     </Field>

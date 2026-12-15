@@ -6,7 +6,7 @@ use Modules\Mail\Http\Controllers\Admin\AccountController;
 use Modules\Mail\Http\Controllers\Admin\DomainController;
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
-    Route::prefix('admin')->middleware(['active', 'staff', 'company'])->group(function () {
+    Route::prefix('admin')->middleware(['live', 'active', 'staff', 'company'])->group(function () {
         Route::prefix('domains')->name('domains.')->controller(DomainController::class)->group(function () {
             Route::get('/', 'index')->name('index')->can('Domain View List');
             Route::get('/add', 'add')->name('add')->can('Domain Create');

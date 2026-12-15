@@ -83,23 +83,38 @@ class CurrentCompany
      */
     public function confirm(Request $request): ?int
     {
-        $sent = $request->input('company_id');
-        $opened = is_numeric($sent) ? (int) $sent : null;
-
-        if (! $request->has('company_id') || ($sent !== null && $opened === null) || $opened !== $this->id()) {
+        if (! $this->isConfirmed($request)) {
             throw ValidationException::withMessages([
                 'company' => __('The current company changed since you opened this page. Reload the page and try again.'),
             ]);
         }
 
-        return $opened;
+        return $this->id();
+    }
+
+    /**
+     * Whether the page says which company it was opened for, and it is still the current one.
+     */
+    private function isConfirmed(Request $request): bool
+    {
+        $sent = $request->input('company_id');
+
+        return $request->has('company_id')
+            && ($sent === null || is_numeric($sent))
+            && ($sent === null ? null : (int) $sent) === $this->id();
     }
 
     /**
      * confirm() for what needs one company: a Super Admin in "All companies" picks one first.
+     * A live check speaks only of the field just left: without the right company it says nothing,
+     * and the save refuses.
      */
     public function requireConfirmed(Request $request): int
     {
+        if ($request->isPrecognitive() && ($this->id() === null || ! $this->isConfirmed($request))) {
+            abort(204, headers: ['Precognition-Success' => 'true']);
+        }
+
         $this->require();
 
         return (int) $this->confirm($request);

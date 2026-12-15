@@ -19,6 +19,7 @@ import TreeSelectNode, { type TreeNode } from './TreeSelectNode.vue';
 
 const props = defineProps<{
     nodes: TreeNode[];
+    name?: string;
     label?: string;
     error?: string;
     hint?: string;
@@ -116,14 +117,14 @@ function toggleBranch(value: string | number): void {
 </script>
 
 <template>
-    <Field :id="id" :label="label" :error="error" :hint="hint" :required="required">
-        <div class="rounded-control border bg-card" :class="error ? 'border-danger' : 'border-line'">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="error" :hint="hint" :required="required">
+        <div class="rounded-control border bg-card" :class="invalid ? 'border-danger' : 'border-line'">
             <div class="flex flex-wrap items-center gap-1 border-b border-line px-2 py-1.5">
                 <span v-for="value in selected" :key="value" class="inline-flex items-center gap-1 rounded bg-surface px-1.5 py-0.5 text-sm">
                     {{ labelOf(value) }}
                     <button type="button" class="text-muted hover:text-ink" :aria-label="t('Remove')" @click="clear(value)"><X class="size-3" /></button>
                 </span>
-                <input :id="id" v-model="search" type="search" :placeholder="selected.length ? t('Search...') : (placeholder ?? t('Search...'))" class="h-7 min-w-24 flex-1 bg-transparent text-sm outline-none" />
+                <input :id="id" v-model="search" type="search" :aria-invalid="invalid" :aria-describedby="describedBy" :placeholder="selected.length ? t('Search...') : (placeholder ?? t('Search...'))" class="h-7 min-w-24 flex-1 bg-transparent text-sm outline-none" />
             </div>
             <ul role="tree" :aria-multiselectable="multiple" class="max-h-64 overflow-y-auto p-1">
                 <TreeSelectNode

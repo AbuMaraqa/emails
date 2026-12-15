@@ -14,6 +14,7 @@ import Field from './Field.vue';
 
 const props = withDefaults(
     defineProps<{
+        name?: string;
         label?: string;
         error?: string;
         hint?: string;
@@ -67,9 +68,9 @@ function onBlur(): void {
 </script>
 
 <template>
-    <Field :id="id" :label="label" :error="error" :hint="hint">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="error" :hint="hint">
         <div class="relative">
-            <div class="flex min-h-10 w-full flex-wrap items-center gap-1 rounded-lg border bg-card px-2 py-1 focus-within:border-brand-300" :class="error ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'">
+            <div class="flex min-h-10 w-full flex-wrap items-center gap-1 rounded-lg border bg-card px-2 py-1 focus-within:border-brand-300" :class="invalid ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'">
                 <span v-for="tag in model" :key="tag" class="inline-flex items-center gap-1 rounded bg-surface px-1.5 py-0.5 text-sm">
                     {{ tag }}
                     <button type="button" class="text-muted hover:text-ink" :aria-label="t('Remove')" @click="remove(tag)"><X class="size-3" /></button>
@@ -79,6 +80,8 @@ function onBlur(): void {
                     v-model="text"
                     type="text"
                     autocomplete="off"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                     :placeholder="model.length ? '' : placeholder"
                     class="h-7 min-w-24 flex-1 bg-transparent text-sm text-gray-800 outline-none dark:text-white/90"
                     @focus="open = true"

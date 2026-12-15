@@ -6,6 +6,7 @@ import Field from './Field.vue';
 
 withDefaults(
     defineProps<{
+        name?: string;
         label?: string;
         error?: string;
         hint?: string;
@@ -28,7 +29,7 @@ const id = useId();
 </script>
 
 <template>
-    <Field :id="id" :label="label" :error="error" :hint="hint" :required="required">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="error" :hint="hint" :required="required">
         <input
             :id="id"
             :value="model ?? ''"
@@ -41,7 +42,8 @@ const id = useId();
             :max="max"
             :maxlength="maxlength"
             :dir="dir"
-            :aria-invalid="!!error"
+            :aria-invalid="invalid"
+            :aria-describedby="describedBy"
             :class="[controlClasses, 'h-10']"
             @input="model = ($event.target as HTMLInputElement).value"
         />

@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Core\Support\UploadLimits;
 use Modules\Employee\Entities\Employee;
 use Modules\Employee\Entities\ProfileRequest;
 use Modules\Employee\Entities\SocialLink;
@@ -99,6 +100,7 @@ class ProfileController extends Controller
         return [
             'form' => [...$values, ...array_intersect_key($asked, $values)],
             'proposedPhoto' => ($url = $waiting?->photoUrl()) ? [['id' => 'proposed', 'url' => $url]] : [],
+            'photoLimits' => UploadLimits::from(UpdateRequest::PHOTO_RULES),
             'approvalRequired' => (bool) $employee->company?->profile_approval_required,
             'lastRequest' => $lastRequest === null ? null : [
                 'status' => $lastRequest->status->value,

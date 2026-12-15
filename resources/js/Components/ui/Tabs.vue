@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 
+import FieldGroup from '@/Components/form/FieldGroup.vue';
+
 defineProps<{
     tabs: { value: string; label: string; hasError?: boolean }[];
 }>();
@@ -9,7 +11,8 @@ const active = defineModel<string>();
 </script>
 
 <template>
-    <TabsRoot v-model="active" :default-value="tabs[0]?.value">
+    <!-- unmount-on-hide off: a field on a hidden tab keeps its value, its error and its name in the error summary. -->
+    <TabsRoot v-model="active" :default-value="tabs[0]?.value" :unmount-on-hide="false">
         <TabsList class="no-scrollbar mb-5 flex gap-6 overflow-x-auto overflow-y-hidden border-b border-line">
             <TabsTrigger
                 v-for="tab in tabs"
@@ -21,9 +24,9 @@ const active = defineModel<string>();
                 <span v-if="tab.hasError" class="ms-1 inline-block size-1.5 rounded-full bg-danger align-middle" />
             </TabsTrigger>
         </TabsList>
-        <!-- unmount-on-hide off: a field on a hidden tab keeps its value and can still show its error. -->
-        <TabsContent v-for="tab in tabs" :key="tab.value" :value="tab.value" :unmount-on-hide="false" class="data-[state=inactive]:hidden">
-            <slot :name="tab.value" />
+        <TabsContent v-for="tab in tabs" :key="tab.value" :value="tab.value" class="data-[state=inactive]:hidden">
+            <!-- The error summary names a field by its tab and opens it. -->
+            <FieldGroup :label="tab.label" @open="active = tab.value"><slot :name="tab.value" /></FieldGroup>
         </TabsContent>
     </TabsRoot>
 </template>

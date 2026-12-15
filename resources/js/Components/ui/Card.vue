@@ -1,5 +1,10 @@
 <script setup lang="ts">
-defineProps<{ title?: string; description?: string }>();
+import { provideCardTitle } from '@/lib/formFields';
+
+const props = defineProps<{ title?: string; description?: string }>();
+
+// A field with no label of its own is named by the card in the error summary.
+provideCardTitle(() => props.title);
 </script>
 
 <template>

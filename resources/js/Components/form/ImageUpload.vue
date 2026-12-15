@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ImagePlus, X } from '@/lib/icons';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
+import { fileProblem, type FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 
 import Field from './Field.vue';
@@ -13,6 +14,7 @@ export interface ExistingImage {
 
 const props = withDefaults(
     defineProps<{
+        name?: string;
         label?: string;
         error?: string;
         hint?: string;
@@ -21,6 +23,8 @@ const props = withDefaults(
         /** Images already saved. The ids the user removes land in `removed`. */
         existing?: ExistingImage[];
         accept?: string;
+        /** What the server accepts: a file over it is refused when chosen, not after the save. */
+        limits?: FileLimits;
         /** Saved images can be dragged; their ids land in `order` (`existing` is yours to sort by it). */
         reorderable?: boolean;
     }>(),
@@ -36,6 +40,9 @@ const order = defineModel<(number | string)[]>('order', { default: () => [] });
 const previews = ref<{ file: File; url: string }[]>([]);
 const list = ref<HTMLElement>();
 const input = ref<HTMLInputElement>();
+const id = useId();
+/** Why the file just chosen was not taken. */
+const problem = ref<string | null>(null);
 
 const kept = computed(() => props.existing.filter((image) => !removed.value.includes(image.id)));
 const showAdd = computed(() => props.multiple || (kept.value.length === 0 && previews.value.length === 0));
@@ -86,9 +93,14 @@ onBeforeUnmount(() => {
 });
 
 function picked(event: Event): void {
-    const files = Array.from((event.target as HTMLInputElement).files ?? []);
-    model.value = props.multiple ? [...(Array.isArray(model.value) ? model.value : []), ...files] : (files[0] ?? null);
+    const chosen = Array.from((event.target as HTMLInputElement).files ?? []);
+    const files = chosen.filter((file) => fileProblem(file, props.limits) === null);
+
+    problem.value = chosen.map((file) => fileProblem(file, props.limits)).find((message) => message !== null) ?? null;
     if (input.value) input.value.value = '';
+    if (!files.length) return;
+
+    model.value = props.multiple ? [...(Array.isArray(model.value) ? model.value : []), ...files] : files[0];
 }
 
 function removeNew(file: File): void {
@@ -101,7 +113,7 @@ function removeExisting(id: number | string): void {
 </script>
 
 <template>
-    <Field :label="label" :error="error" :hint="hint" :required="required">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="problem ?? error" :hint="hint" :required="required">
         <div ref="list" class="flex flex-wrap gap-2">
             <div v-for="image in kept" :key="image.id" data-saved-image class="relative size-24 overflow-hidden rounded-control border border-line" :class="{ 'cursor-grab': reorderable }">
                 <img :src="image.url" alt="" class="size-full object-cover" />
@@ -113,11 +125,12 @@ function removeExisting(id: number | string): void {
             </div>
             <label
                 v-if="showAdd"
-                class="flex size-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border border-dashed border-line text-xs text-muted hover:border-brand hover:text-ink"
+                class="flex size-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-control border border-dashed text-xs text-muted focus-within:border-brand-300 focus-within:shadow-focus-ring hover:border-brand hover:text-ink"
+                :class="invalid ? 'border-error-400 dark:border-error-500/60' : 'border-line'"
             >
                 <ImagePlus class="size-5" />
                 {{ t('Add image') }}
-                <input ref="input" type="file" class="sr-only" :accept="accept" :multiple="multiple" @change="picked" />
+                <input :id="id" ref="input" type="file" class="sr-only" :accept="accept" :multiple="multiple" :aria-invalid="invalid" :aria-describedby="describedBy" @change="picked" />
             </label>
         </div>
     </Field>

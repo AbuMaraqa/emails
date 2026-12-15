@@ -13,6 +13,9 @@ use Modules\Employee\Enums\SocialPlatform;
 
 class EmployeeRequest extends FormRequest
 {
+    /** The form checks a chosen file with the same limits (UploadLimits). */
+    public const PHOTO_RULES = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120', 'dimensions:min_width=200,min_height=200,max_width=6000,max_height=6000'];
+
     /** The most links one employee keeps. */
     public const MAX_LINKS = 10;
 
@@ -86,7 +89,7 @@ class EmployeeRequest extends FormRequest
             'social_links' => ['nullable', 'array', 'max:'.self::MAX_LINKS],
             'social_links.*.platform' => ['required', new Enum(SocialPlatform::class)],
             'social_links.*.url' => ['required', 'string', 'max:2048', 'url:https', 'starts_with:https://'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:5120', 'dimensions:min_width=200,min_height=200,max_width=6000,max_height=6000'],
+            'photo' => self::PHOTO_RULES,
             'remove_photo' => ['boolean'],
         ];
 

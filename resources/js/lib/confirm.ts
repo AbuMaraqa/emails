@@ -4,6 +4,7 @@ export interface ConfirmOptions {
     title: string;
     description?: string;
     confirmLabel?: string;
+    cancelLabel?: string;
     /** `danger` (the default) for destructive actions, `primary` for a plain go-ahead. */
     tone?: 'danger' | 'primary';
     /** The user must type this text before confirming (for actions that cannot be undone). */

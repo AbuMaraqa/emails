@@ -44,6 +44,9 @@ class EmployeeCsvService
     /** The file size the import accepts, in kilobytes. */
     public const MAX_KILOBYTES = 2048;
 
+    /** The uploaded file. The dialog checks a chosen file with the same limits (UploadLimits). */
+    public const FILE_RULES = ['required', 'file', 'max:'.self::MAX_KILOBYTES, 'mimes:csv,txt', 'extensions:csv,txt'];
+
     private const BOM = "\xEF\xBB\xBF";
 
     /** A cell starting with one of these is read as a formula by spreadsheets. */

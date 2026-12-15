@@ -15,6 +15,7 @@ use Modules\Company\Enums\CompanyStatus;
 use Modules\Company\Http\Requests\Admin\CompanyRequest;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
+use Modules\Core\Support\UploadLimits;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class CompanyController extends Controller
@@ -62,6 +63,7 @@ class CompanyController extends Controller
         return Inertia::render('Company/Company/Add', [
             'statusOptions' => $this->statusOptions(),
             'locales' => $this->locales(),
+            'imageLimits' => UploadLimits::from(CompanyRequest::IMAGE_RULES),
         ]);
     }
 
@@ -112,6 +114,7 @@ class CompanyController extends Controller
             'logo' => $this->image($company->getFirstMedia('logo')),
             'favicon' => $this->image($company->getFirstMedia('favicon')),
             'locales' => $this->locales(),
+            'imageLimits' => UploadLimits::from(CompanyRequest::IMAGE_RULES),
         ]);
     }
 

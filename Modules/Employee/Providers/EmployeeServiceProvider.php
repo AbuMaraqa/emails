@@ -2,8 +2,11 @@
 
 namespace Modules\Employee\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Modules\Employee\Entities\Department;
 use Modules\Employee\Entities\Employee;
@@ -33,6 +36,13 @@ class EmployeeServiceProvider extends ServiceProvider
         $this->registerTranslations();
         $this->registerConfig();
         $this->registerViews();
+
+        // Saving has its own limit: checking a form live never uses it up.
+        foreach (['me-update' => 20, 'employee-invite' => 10] as $name => $perMinute) {
+            RateLimiter::for($name, fn (Request $request) => $request->isPrecognitive()
+                ? Limit::none()
+                : Limit::perMinute($perMinute)->by($name.'|'.$request->user()?->getAuthIdentifier()));
+        }
 
         Gate::policy(Department::class, DepartmentPolicy::class);
         Gate::policy(Employee::class, EmployeePolicy::class);

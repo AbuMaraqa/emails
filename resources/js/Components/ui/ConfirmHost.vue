@@ -36,7 +36,7 @@ watch(
             <input v-model="typed" class="h-9 w-full rounded-control border border-line px-3 text-sm" autocomplete="off" />
         </div>
         <template #footer>
-            <Button @click="answer(false)">{{ t('Cancel') }}</Button>
+            <Button @click="answer(false)">{{ confirmState.options.cancelLabel ?? t('Cancel') }}</Button>
             <Button :variant="confirmState.options.tone ?? 'danger'" :disabled="!allowed" @click="answer(true)">{{ confirmState.options.confirmLabel ?? t('Delete') }}</Button>
         </template>
     </Modal>

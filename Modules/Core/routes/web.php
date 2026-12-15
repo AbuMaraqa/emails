@@ -13,7 +13,7 @@ use Modules\Core\Http\Controllers\Admin\UserController;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
-    Route::prefix('admin')->middleware(['active', 'staff', 'company'])->group(function () {
+    Route::prefix('admin')->middleware(['live', 'active', 'staff', 'company'])->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
 
         Route::get('/settings', [SettingController::class, 'index'])->name('settings')->can('Setting View List');

@@ -16,10 +16,13 @@ use Illuminate\Validation\Validator;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
+use Modules\Core\Traits\ChecksLiveFields;
 use Spatie\Permission\Models\Role;
 
 class UserRequest extends FormRequest
 {
+    use ChecksLiveFields;
+
     /**
      * The route's `can` middleware checked the permission; editing a Super Admin also needs the
      * policy, before any validation message can say something about that account (and another
@@ -152,7 +155,7 @@ class UserRequest extends FormRequest
 
         return [
             function (Validator $validator): void {
-                if ($validator->errors()->has('role')) {
+                if (! $this->isChecking('role') || $validator->errors()->has('role')) {
                     return;
                 }
 
@@ -171,11 +174,11 @@ class UserRequest extends FormRequest
                     return;
                 }
 
-                if ($this->input('role') !== UserRole::SUPER_ADMIN->value) {
+                if ($this->isChecking('role') && $this->input('role') !== UserRole::SUPER_ADMIN->value) {
                     $validator->errors()->add('role', __('The platform must keep at least one Super Admin.'));
                 }
 
-                if ((int) $this->input('status') !== UserStatus::ACTIVE->value) {
+                if ($this->isChecking('status') && (int) $this->input('status') !== UserStatus::ACTIVE->value) {
                     $validator->errors()->add('status', __('The platform must keep at least one active Super Admin.'));
                 }
             },

@@ -9,6 +9,7 @@ import Field from './Field.vue';
 import type { Option } from './SelectInput.vue';
 
 const props = defineProps<{
+    name?: string;
     label?: string;
     error?: string;
     hint?: string;
@@ -52,11 +53,11 @@ function remove(value: string | number): void {
 </script>
 
 <template>
-    <Field :id="id" :label="label" :error="error" :hint="hint" :required="required">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="error" :hint="hint" :required="required">
         <ComboboxRoot v-model="model as never" :multiple="!single" ignore-filter class="relative" @update:open="search = ''">
             <ComboboxAnchor
                 class="flex min-h-9 w-full flex-wrap items-center gap-1 rounded-control border bg-card px-2 py-1 focus-within:border-brand"
-                :class="error ? 'border-danger' : 'border-line'"
+                :class="invalid ? 'border-danger' : 'border-line'"
             >
                 <span v-for="value in selected" :key="value" class="inline-flex items-center gap-1 rounded bg-surface px-1.5 py-0.5 text-sm">
                     {{ labelOf(value) }}
@@ -67,6 +68,8 @@ function remove(value: string | number): void {
                     v-model="search"
                     :placeholder="selected.length ? '' : (placeholder ?? t('Search...'))"
                     :display-value="() => search"
+                    :aria-invalid="invalid"
+                    :aria-describedby="describedBy"
                     class="h-6 min-w-16 flex-1 bg-transparent text-sm outline-none"
                 />
                 <ComboboxTrigger class="text-muted" :aria-label="t('Open')"><ChevronDown class="size-4" /></ComboboxTrigger>

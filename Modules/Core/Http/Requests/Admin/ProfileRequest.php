@@ -7,6 +7,9 @@ use Illuminate\Validation\Rule;
 
 class ProfileRequest extends FormRequest
 {
+    /** The form checks a chosen file with the same limits (UploadLimits). */
+    public const AVATAR_RULES = ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'];
+
     public function authorize(): bool
     {
         return true; // a signed-in staff user edits their own profile
@@ -22,7 +25,7 @@ class ProfileRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'locale' => ['required', Rule::in(array_keys(config('app.locales')))],
-            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'mimetypes:image/jpeg,image/png,image/webp', 'max:2048'],
+            'avatar' => self::AVATAR_RULES,
             'remove_avatar' => ['boolean'],
         ];
     }

@@ -17,6 +17,7 @@ const props = withDefaults(
     defineProps<{
         url: string;
         initial?: Option[];
+        name?: string;
         label?: string;
         error?: string;
         hint?: string;
@@ -77,5 +78,5 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <MultiSelect :model-value="model" remote :options="options" :label="label" :error="error" :hint="hint" :required="required" :placeholder="placeholder" @search="search" @update:model-value="choose" />
+    <MultiSelect :model-value="model" remote :options="options" :name="name" :label="label" :error="error" :hint="hint" :required="required" :placeholder="placeholder" @search="search" @update:model-value="choose" />
 </template>

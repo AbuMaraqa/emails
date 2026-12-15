@@ -22,7 +22,7 @@ Route::get('/media/profile-requests/{uuid}', [EmployeePhotoController::class, 'p
     ->name('profile-request-photos.show');
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
-    Route::prefix('admin')->middleware(['active', 'staff', 'company'])->group(function () {
+    Route::prefix('admin')->middleware(['live', 'active', 'staff', 'company'])->group(function () {
         Route::prefix('departments')->name('departments.')->controller(DepartmentController::class)->group(function () {
             Route::get('/', 'index')->name('index')->can('Department View List');
             Route::get('/add', 'add')->name('add')->can('Department Create');
@@ -44,7 +44,7 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::put('/{employee}', 'update')->whereNumber('employee')->name('update')->can('Employee Update');
             Route::delete('/{employee}', 'destroy')->whereNumber('employee')->name('destroy')->can('Employee Delete');
             Route::put('/{employee}/restore', 'restore')->whereNumber('employee')->name('restore')->withTrashed()->can('Employee Delete');
-            Route::post('/{employee}/invite', [InvitationController::class, 'store'])->whereNumber('employee')->name('invite')->middleware('throttle:10,1')->can('Employee Update');
+            Route::post('/{employee}/invite', [InvitationController::class, 'store'])->whereNumber('employee')->name('invite')->middleware('throttle:employee-invite')->can('Employee Update');
         });
 
         Route::prefix('profile-requests')->name('profile-requests.')->controller(ProfileRequestController::class)->group(function () {
@@ -55,8 +55,8 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
     });
 
     // The employee's own area: never an id in the URL, everything comes from the signed-in user.
-    Route::prefix('me')->name('me.')->middleware(['active', 'employee'])->group(function () {
+    Route::prefix('me')->name('me.')->middleware(['live', 'active', 'employee'])->group(function () {
         Route::get('/', [ProfileController::class, 'index'])->name('index');
-        Route::put('/', [ProfileController::class, 'update'])->name('update')->middleware('throttle:20,1');
+        Route::put('/', [ProfileController::class, 'update'])->name('update')->middleware('throttle:me-update');
     });
 });

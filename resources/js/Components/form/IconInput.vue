@@ -13,6 +13,7 @@ import Field from './Field.vue';
  */
 const props = withDefaults(
     defineProps<{
+        name?: string;
         label: string;
         icon: Component;
         error?: string;
@@ -35,7 +36,7 @@ const inputType = computed(() => (isPassword.value && shown.value ? 'text' : pro
 </script>
 
 <template>
-    <Field :id="id" :label="label" :error="error" :hint="hint" :required="required">
+    <Field v-slot="{ invalid, describedBy }" :id="id" :name="name" :label="label" :error="error" :hint="hint" :required="required">
         <div class="group/input relative">
             <component
                 :is="icon"
@@ -51,7 +52,8 @@ const inputType = computed(() => (isPassword.value && shown.value ? 'text' : pro
                 :required="required"
                 :autofocus="autofocus"
                 :dir="dir"
-                :aria-invalid="!!error"
+                :aria-invalid="invalid"
+                :aria-describedby="describedBy"
                 :class="[controlClasses, 'h-12 rounded-xl px-12 text-start text-[0.9375rem]']"
             />
             <button

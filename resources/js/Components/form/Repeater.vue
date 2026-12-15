@@ -2,15 +2,17 @@
 /**
  * A list of sub-forms: add, remove, drag to reorder, optional clone and collapse.
  *
- *   <Repeater v-model="form.values" name="values" :errors="form.errors" :new-item="() => ({ name: '' })" :add-label="t('Add')">
- *       <template #item="{ item, error }">
- *           <TextInput v-model="item.name" :error="error('name')" />
+ *   <Repeater v-model="form.values" name="values" :new-item="() => ({ name: '' })" :add-label="t('Add')">
+ *       <template #item="{ item, field }">
+ *           <TextInput v-model="item.name" :name="field('name')" />
  *       </template>
  *   </Repeater>
  *
- * - `name` is the field's path in the form. `error('name')` in the slot reads `errors['values.0.name']`;
- *   an error on the list itself (`errors['values']`) is shown under it.
- * - Errors are keyed by position, so they are hidden after an add, remove or drag until the next submit.
+ * - `name` is the field's path in the form. Inside an AppForm, `field('name')` in the slot is the path
+ *   of a row's field (`values.0.name`), which finds its own error; an error on the list itself
+ *   (`errors['values']`) is shown under it. Elsewhere pass `errors` and use `error('name')`.
+ * - Errors are keyed by position, so they go after an add, remove or drag until the next check.
+ * - `itemLabel` is also the row's name in the error summary.
  * - `reorder` fires after a drag with the items in their new order, for pages that save the order at
  *   once through their own route. The model is already updated by then.
  * - An item with a `id` keeps it; a clone (`cloneable`) drops it, because the clone is a new row.
@@ -20,9 +22,11 @@
 import { ChevronDown, Copy, GripVertical, Plus, Trash2 } from '@/lib/icons';
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
 
+import { useFormField, useFormFields } from '@/lib/formFields';
 import { t } from '@/lib/i18n';
 
 import Button from '../ui/Button.vue';
+import FieldGroup from './FieldGroup.vue';
 
 const props = withDefaults(
     defineProps<{
@@ -30,7 +34,7 @@ const props = withDefaults(
         name: string;
         /** A new empty row. */
         newItem: () => Item;
-        /** `form.errors`. */
+        /** `form.errors`, outside an AppForm. */
         errors?: Record<string, string | undefined>;
         label?: string;
         addLabel?: string;
@@ -51,9 +55,11 @@ const emit = defineEmits<{ reorder: [items: Item[]] }>();
 const model = defineModel<Item[]>({ required: true });
 
 defineSlots<{
-    item: (props: { item: Item; index: number; error: (field: string) => string | undefined }) => unknown;
+    item: (props: { item: Item; index: number; error: (field: string) => string | undefined; field: (field: string) => string }) => unknown;
 }>();
 
+const form = useFormFields();
+const root = ref<HTMLElement>();
 const list = ref<HTMLElement>();
 const stale = ref(false);
 const toggled = ref(new Set<number>());
@@ -81,14 +87,17 @@ watch(
     },
 );
 
-const listError = computed(() => (stale.value ? undefined : props.errors[props.name]));
+const { error: ownError, summarised } = useFormField({ name: () => props.name, label: () => props.label, root });
+const errors = computed<Record<string, string | undefined>>(() => form?.errors.value ?? (stale.value ? {} : props.errors));
+
+const listError = computed(() => (form ? ownError.value : errors.value[props.name]));
 
 function errorFor(index: number): (field: string) => string | undefined {
-    return (field) => (stale.value ? undefined : props.errors[`${props.name}.${index}.${field}`]);
+    return (field) => errors.value[`${props.name}.${index}.${field}`];
 }
 
 function hasError(index: number): boolean {
-    return !stale.value && Object.keys(props.errors).some((key) => key.startsWith(`${props.name}.${index}.`) && props.errors[key]);
+    return Object.keys(errors.value).some((key) => key.startsWith(`${props.name}.${index}.`) && errors.value[key]);
 }
 
 function isOpen(item: Item, index: number): boolean {
@@ -107,8 +116,14 @@ function toggle(item: Item): void {
     toggled.value = next;
 }
 
+/** From the error summary: a row closed by hand opens. */
+function open(item: Item, index: number): void {
+    if (!isOpen(item, index)) toggle(item);
+}
+
 function changed(items: Item[]): void {
     stale.value = true;
+    form?.forget(props.name);
     model.value = items;
 }
 
@@ -164,7 +179,7 @@ onBeforeUnmount(() => sortable?.destroy());
 </script>
 
 <template>
-    <div>
+    <div ref="root" class="outline-none">
         <p v-if="label" class="mb-2 text-sm font-medium">{{ label }}</p>
 
         <div ref="list" class="space-y-3">
@@ -182,13 +197,15 @@ onBeforeUnmount(() => sortable?.destroy());
                     <Button variant="ghost" size="icon" :aria-label="t('Remove')" @click="remove(index)"><Trash2 class="size-4" /></Button>
                 </div>
                 <div v-show="isOpen(item, index)" class="p-3">
-                    <slot name="item" :item="item" :index="index" :error="errorFor(index)" />
+                    <FieldGroup :label="itemLabel?.(item, index) || String(index + 1)" @open="open(item, index)">
+                        <slot name="item" :item="item" :index="index" :error="errorFor(index)" :field="(field: string) => `${name}.${index}.${field}`" />
+                    </FieldGroup>
                 </div>
             </div>
         </div>
 
         <p v-if="!model.length && emptyText" class="rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm text-muted">{{ emptyText }}</p>
-        <p v-if="listError" class="mt-1 text-sm text-danger" role="alert">{{ listError }}</p>
+        <p v-if="listError" class="mt-1 text-sm text-danger" :role="summarised ? undefined : 'alert'">{{ listError }}</p>
 
         <Button v-if="max === undefined || model.length < max" class="mt-3" size="sm" @click="add"><Plus class="size-4" />{{ addLabel ?? t('Add') }}</Button>
     </div>

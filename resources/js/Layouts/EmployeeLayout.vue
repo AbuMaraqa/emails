@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { ConfigProvider } from 'reka-ui';
 import { computed } from 'vue';
 
+import ConfirmHost from '@/Components/ui/ConfirmHost.vue';
 import Switch from '@/Components/ui/Switch.vue';
 import Toasts from '@/Components/ui/Toasts.vue';
 import { buttonClasses } from '@/lib/buttonClasses';
@@ -65,6 +66,7 @@ const otherLocales = computed(() => locales.value.filter((locale) => locale.code
                 <slot />
             </main>
             <Toasts />
+            <ConfirmHost />
         </div>
     </ConfigProvider>
 </template>

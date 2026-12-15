@@ -8,11 +8,14 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Core\Traits\ChecksLiveFields;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
 
 class DomainRequest extends FormRequest
 {
+    use ChecksLiveFields;
+
     /**
      * The route's `can` middleware checked the permission; the policy decides (domains are a
      * Super Admin's only).
@@ -99,8 +102,8 @@ class DomainRequest extends FormRequest
                     return;
                 }
 
-                $moving = (int) $this->input('company_id') !== $domain->company_id;
-                $renaming = $this->input('name') !== $domain->name;
+                $moving = $this->isChecking('company_id') && (int) $this->input('company_id') !== $domain->company_id;
+                $renaming = $this->isChecking('name') && $this->input('name') !== $domain->name;
 
                 if ((! $moving && ! $renaming) || Account::withoutCompanyScope()->where('domain_id', $domain->id)->doesntExist()) {
                     return;

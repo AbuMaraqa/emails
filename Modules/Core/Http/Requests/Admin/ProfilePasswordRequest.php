@@ -18,7 +18,8 @@ class ProfilePasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password' => ['required', 'string', 'current_password:web'],
+            // Never answered by a live check: that would be guessing the password without saving.
+            'current_password' => ['required', 'string', ...($this->isPrecognitive() ? [] : ['current_password:web'])],
             'password' => ['required', 'string', Password::default(), 'max:255', 'confirmed'],
         ];
     }

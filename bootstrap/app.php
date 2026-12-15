@@ -19,6 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectGuestsTo(fn () => route('login'));
 
+        // Live checks of a form (Laravel Precognition): the request is validated, the controller never
+        // runs. Every route that writes carries it, with a limit of its own (AppServiceProvider).
+        $middleware->group('live', [
+            \Illuminate\Foundation\Http\Middleware\HandlePrecognitiveRequests::class,
+            'throttle:live-checks',
+        ]);
+
         $middleware->alias([
             'active' => \App\Http\Middleware\EnsureActiveUser::class,
             'staff' => \App\Http\Middleware\EnsureStaff::class,

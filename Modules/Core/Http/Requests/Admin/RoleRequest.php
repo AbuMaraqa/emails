@@ -6,11 +6,14 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Modules\Core\Enums\UserRole;
+use Modules\Core\Traits\ChecksLiveFields;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 class RoleRequest extends FormRequest
 {
+    use ChecksLiveFields;
+
     /**
      * The route's `can` middleware checked the permission; changing a system role also needs the
      * policy, before any validation message can say something about it.
@@ -46,12 +49,12 @@ class RoleRequest extends FormRequest
             function (Validator $validator): void {
                 $role = $this->route('role');
 
-                if ($role instanceof Role && UserRole::isSystem($role->name) && $this->input('name') !== $role->name) {
+                if ($this->isChecking('name') && $role instanceof Role && UserRole::isSystem($role->name) && $this->input('name') !== $role->name) {
                     $validator->errors()->add('name', __('This role is used by the system and cannot be renamed.'));
                 }
             },
             function (Validator $validator): void {
-                if ($validator->errors()->has('permissions.*')) {
+                if (! $this->isChecking('permissions') || $validator->errors()->has('permissions.*')) {
                     return;
                 }
 

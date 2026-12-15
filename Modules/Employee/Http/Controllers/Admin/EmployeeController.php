@@ -13,6 +13,7 @@ use Inertia\Response;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Core\Support\UploadLimits;
 use Modules\Employee\Entities\Department;
 use Modules\Employee\Entities\Employee;
 use Modules\Employee\Entities\SocialLink;
@@ -70,6 +71,7 @@ class EmployeeController extends Controller
             'importResult' => $request->session()->get('import_result'),
             'csvColumns' => EmployeeCsvService::COLUMNS,
             'csvMaxRows' => EmployeeCsvService::MAX_ROWS,
+            'csvLimits' => UploadLimits::from(EmployeeCsvService::FILE_RULES),
         ]);
     }
 
@@ -240,7 +242,7 @@ class EmployeeController extends Controller
         $companyId = app(CurrentCompany::class)->requireConfirmed($request);
 
         $request->validate([
-            'file' => ['required', 'file', 'max:'.EmployeeCsvService::MAX_KILOBYTES, 'mimes:csv,txt', 'extensions:csv,txt'],
+            'file' => EmployeeCsvService::FILE_RULES,
         ], [], ['file' => __('File')]);
 
         $result = $service->import($request->file('file'), $companyId);
@@ -367,6 +369,7 @@ class EmployeeController extends Controller
         return [
             'departmentOptions' => $companyId === null ? [] : $this->departmentOptions($companyId),
             'statusOptions' => $this->statusOptions(),
+            'photoLimits' => UploadLimits::from(EmployeeRequest::PHOTO_RULES),
             'platformOptions' => collect(SocialPlatform::cases())
                 ->map(fn (SocialPlatform $platform) => ['value' => $platform->value, 'label' => $platform->getLabel()])
                 ->values()

@@ -13,6 +13,7 @@ use Laravel\Fortify\Fortify;
 use Modules\Core\Entities\User;
 use Modules\Core\Http\Requests\Admin\ProfilePasswordRequest;
 use Modules\Core\Http\Requests\Admin\ProfileRequest;
+use Modules\Core\Support\UploadLimits;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class ProfileController extends Controller
@@ -34,6 +35,7 @@ class ProfileController extends Controller
             'localeOptions' => collect(config('app.locales'))
                 ->map(fn (array $locale, string $code) => ['value' => $code, 'label' => $locale['native']])
                 ->values(),
+            'avatarLimits' => UploadLimits::from(ProfileRequest::AVATAR_RULES),
             'twoFactor' => Features::canManageTwoFactorAuthentication() ? $this->twoFactor($request, $user) : null,
         ]);
     }
