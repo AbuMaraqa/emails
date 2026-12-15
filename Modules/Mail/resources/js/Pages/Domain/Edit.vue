@@ -9,12 +9,15 @@ import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
 
 import DomainFields, { type DomainForm } from './DomainFields.vue';
+import DnsHealthCard from './parts/DnsHealthCard.vue';
+import type { DnsCheckDetails } from './parts/types';
 
 defineOptions({ layout: AdminLayout });
 
 const props = defineProps<{
-    domain: { id: number; name: string; company_id: number; dkim_selector: string | null; active: boolean };
+    domain: { id: number; name: string; company_id: number; dkim_selector: string | null; active: boolean; can_check: boolean };
     companyOptions: Option[];
+    lastCheck: DnsCheckDetails | null;
 }>();
 
 const form = useForm<DomainForm>({
@@ -35,4 +38,8 @@ function submit(): void {
         <DomainFields :form="form" :company-options="companyOptions" />
         <FormActions :processing="form.processing" :cancel-href="route('domains.index')" :submit-label="t('Update')" />
     </form>
+
+    <div class="mt-6">
+        <DnsHealthCard :domain-id="domain.id" :last-check="lastCheck" :can-check="domain.can_check" />
+    </div>
 </template>

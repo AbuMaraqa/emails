@@ -2,11 +2,16 @@
 
 namespace Modules\Mail\Providers;
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Modules\Mail\Console\CheckDomainsDnsCommand;
+use Modules\Mail\Entities\DnsCheck;
 use Modules\Mail\Entities\Domain;
+use Modules\Mail\Interfaces\DnsResolverInterface;
 use Modules\Mail\Policies\DomainPolicy;
+use Modules\Mail\Support\PhpDnsResolver;
 use Nwidart\Modules\Traits\PathNamespace;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -41,6 +46,8 @@ class MailServiceProvider extends ServiceProvider
         $this->app->register(EventServiceProvider::class);
         $this->app->register(RouteServiceProvider::class);
         $this->app->register(SidebarServiceProvider::class);
+
+        $this->app->bind(DnsResolverInterface::class, PhpDnsResolver::class);
     }
 
     /**
@@ -48,7 +55,9 @@ class MailServiceProvider extends ServiceProvider
      */
     protected function registerCommands(): void
     {
-        // $this->commands([]);
+        $this->commands([
+            CheckDomainsDnsCommand::class,
+        ]);
     }
 
     /**
@@ -56,10 +65,12 @@ class MailServiceProvider extends ServiceProvider
      */
     protected function registerCommandSchedules(): void
     {
-        // $this->app->booted(function () {
-        //     $schedule = $this->app->make(Schedule::class);
-        //     $schedule->command('inspire')->hourly();
-        // });
+        $this->app->booted(function () {
+            $schedule = $this->app->make(Schedule::class);
+            $schedule->command('mail:check-dns')->dailyAt('03:00')->withoutOverlapping();
+            // model:prune يبحث في app/Models فقط، لذلك نسمّي نماذج الوحدة صراحةً
+            $schedule->command('model:prune', ['--model' => [DnsCheck::class]])->daily();
+        });
     }
 
     /**

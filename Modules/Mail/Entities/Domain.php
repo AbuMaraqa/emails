@@ -5,6 +5,8 @@ namespace Modules\Mail\Entities;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Entities\User;
 use Modules\Core\Traits\BelongsToCompany;
@@ -75,6 +77,19 @@ class Domain extends Model
     public function serverConnection(): BelongsTo
     {
         return $this->belongsTo(ServerConnection::class, 'server_connection_id');
+    }
+
+    /**
+     * The read-only DNS checks, kept 90 days.
+     */
+    public function dnsChecks(): HasMany
+    {
+        return $this->hasMany(DnsCheck::class, 'domain_id');
+    }
+
+    public function latestDnsCheck(): HasOne
+    {
+        return $this->hasOne(DnsCheck::class, 'domain_id')->latestOfMany();
     }
 
     public function isActive(): bool

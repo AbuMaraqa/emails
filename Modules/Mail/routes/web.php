@@ -14,6 +14,7 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/{domain}/edit', 'edit')->whereNumber('domain')->name('edit')->can('Domain Update');
             Route::put('/{domain}', 'update')->whereNumber('domain')->name('update')->can('Domain Update');
             Route::delete('/{domain}', 'destroy')->whereNumber('domain')->name('destroy')->can('Domain Delete');
+            Route::post('/{domain}/check', 'check')->whereNumber('domain')->name('check')->middleware('throttle:6,1')->can('Domain Check DNS');
         });
     });
 });

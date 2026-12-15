@@ -11,9 +11,11 @@ use Modules\Company\Entities\Company;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Mail\Entities\DnsCheck;
 use Modules\Mail\Entities\Domain;
 use Modules\Mail\Enums\DomainStatus;
 use Modules\Mail\Http\Requests\Admin\DomainRequest;
+use Modules\Mail\Services\DnsCheckService;
 
 class DomainController extends Controller
 {
@@ -24,7 +26,7 @@ class DomainController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('Mail/Domain/Index', [
-            'table' => AdminTable::for(Domain::query()->with('company.translations'))
+            'table' => AdminTable::for(Domain::query()->with(['company.translations', 'latestDnsCheck']))
                 ->search(['name', 'dkim_selector'], null)
                 ->filters(
                     AdminFilter::exact('status'),
@@ -36,7 +38,9 @@ class DomainController extends Controller
                 ->sorts('name', 'status', 'last_checked_at', 'created_at', 'updated_at', 'id')
                 ->rows(fn (Domain $domain) => [
                     ...$this->row($domain),
+                    'health' => $this->health($domain->latestDnsCheck),
                     'can_update' => $request->user()->can('update', $domain),
+                    'can_check' => $request->user()->can('checkDns', $domain),
                     'can_delete' => $request->user()->can('delete', $domain),
                 ]),
             'statusOptions' => $this->statusOptions(),
@@ -73,13 +77,22 @@ class DomainController extends Controller
     {
         $this->authorize('view', $domain);
 
-        $domain->load('company.translations');
+        $domain->load(['company.translations', 'latestDnsCheck']);
 
         return Inertia::render('Mail/Domain/Show', [
             'domain' => [
                 ...$this->row($domain),
                 'can_update' => request()->user()->can('update', $domain),
+                'can_check' => request()->user()->can('checkDns', $domain),
             ],
+            'lastCheck' => $this->checkDetails($domain->latestDnsCheck),
+            'history' => $domain->dnsChecks()->latest('checked_at')->latest('id')->limit(10)->get()
+                ->map(fn (DnsCheck $check) => [
+                    'id' => $check->id,
+                    'checked_at' => $check->checked_at?->format('Y-m-d H:i'),
+                    ...$this->health($check),
+                ])
+                ->all(),
         ]);
     }
 
@@ -87,13 +100,15 @@ class DomainController extends Controller
     {
         $this->authorize('update', $domain);
 
-        $domain->load('company.translations');
+        $domain->load(['company.translations', 'latestDnsCheck']);
 
         return Inertia::render('Mail/Domain/Edit', [
             'domain' => [
                 ...$this->row($domain),
                 'active' => $domain->isActive(),
+                'can_check' => request()->user()->can('checkDns', $domain),
             ],
+            'lastCheck' => $this->checkDetails($domain->latestDnsCheck),
             'companyOptions' => $this->companyOptions(),
         ]);
     }
@@ -136,6 +151,66 @@ class DomainController extends Controller
         $domain->delete();
 
         return back()->with('success', __('Domain deleted successfully.'));
+    }
+
+    /**
+     * "Check now": reads the domain's public DNS records at once (read only; throttled).
+     */
+    public function check(Domain $domain, DnsCheckService $service): RedirectResponse
+    {
+        $this->authorize('checkDns', $domain);
+
+        $service->check($domain);
+
+        return match ($domain->status) {
+            DomainStatus::VERIFIED => back()->with('success', __('DNS check finished. The domain is set up correctly.')),
+            DomainStatus::PROBLEM => back()->with('error', __('DNS check finished. Some records need attention.')),
+            default => back()->with('success', __('DNS check finished.')),
+        };
+    }
+
+    /**
+     * Which records were right in a check, for the badges.
+     *
+     * @return array{mx: bool, spf: bool, dkim: bool, dmarc: bool}|null
+     */
+    private function health(?DnsCheck $check): ?array
+    {
+        return $check === null ? null : [
+            'mx' => $check->mx_ok,
+            'spf' => $check->spf_ok,
+            'dkim' => $check->dkim_ok,
+            'dmarc' => $check->dmarc_ok,
+        ];
+    }
+
+    /**
+     * A check with what was found for each record and its message in the user's language.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function checkDetails(?DnsCheck $check): ?array
+    {
+        if ($check === null) {
+            return null;
+        }
+
+        return [
+            'mx_ok' => $check->mx_ok,
+            'spf_ok' => $check->spf_ok,
+            'dkim_ok' => $check->dkim_ok,
+            'dmarc_ok' => $check->dmarc_ok,
+            'connect_ok' => $check->connect_ok,
+            'checked_at' => $check->checked_at?->format('Y-m-d H:i'),
+            'records' => collect(['mx', 'spf', 'dkim', 'dmarc'])
+                ->mapWithKeys(fn (string $key) => [$key => [
+                    'ok' => (bool) ($check->result[$key]['ok'] ?? false),
+                    'host' => $check->result[$key]['host'] ?? null,
+                    'records' => array_values((array) ($check->result[$key]['records'] ?? [])),
+                    'message' => __((string) ($check->result[$key]['message'] ?? '')),
+                ]])
+                ->all(),
+        ];
     }
 
     /**
