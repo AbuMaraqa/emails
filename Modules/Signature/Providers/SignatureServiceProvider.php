@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Modules\Signature\Console\ForgetRoundcubeNoncesCommand;
 use Modules\Signature\Console\RenderSignaturesCommand;
 use Modules\Signature\Console\RoundcubeSecretCommand;
 use Modules\Signature\Entities\Template;
@@ -71,6 +72,7 @@ class SignatureServiceProvider extends ServiceProvider
     protected function registerCommands(): void
     {
         $this->commands([
+            ForgetRoundcubeNoncesCommand::class,
             RenderSignaturesCommand::class,
             RoundcubeSecretCommand::class,
         ]);
@@ -83,6 +85,7 @@ class SignatureServiceProvider extends ServiceProvider
     {
         $this->app->booted(function () {
             $schedule = $this->app->make(Schedule::class);
+            $schedule->command('roundcube:forget-nonces')->dailyAt('03:30');
             // Repairs what a failed drawing left missing, out of date or behind.
             $schedule->command('signatures:render')->dailyAt('04:00')->withoutOverlapping();
         });

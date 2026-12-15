@@ -164,6 +164,27 @@ class SignatureRendererTest extends DatabaseTestCase
         $this->assertStringContainsString('مدير المبيعات', $html);
     }
 
+    /**
+     * Roundcube's editor drops `dir` from a <span>: the style says it too.
+     */
+    public function test_every_direction_is_in_the_style_too(): void
+    {
+        foreach (self::LAYOUTS as $layout) {
+            foreach (['ar' => 'rtl', 'en' => 'ltr'] as $locale => $dir) {
+                $html = $this->render($layout, settings: ['secondary_name' => true], locale: $locale);
+                $directed = array_filter($this->elements($html, '*'), fn (DOMElement $element) => $element->hasAttribute('dir'));
+
+                $this->assertSame(['ltr', 'rtl'], collect($directed)->map(fn (DOMElement $element) => $element->getAttribute('dir'))->unique()->sort()->values()->all());
+
+                foreach ($directed as $element) {
+                    $this->assertMatchesRegularExpression('/(^|;)\s*direction:'.$element->getAttribute('dir').';/', $element->getAttribute('style'), "{$layout} {$locale}: {$element->textContent}");
+                }
+
+                $this->assertSame($dir, reset($directed)->getAttribute('dir'));
+            }
+        }
+    }
+
     public function test_output_uses_only_mail_safe_markup(): void
     {
         foreach (self::LAYOUTS as $layout) {

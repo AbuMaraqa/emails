@@ -3,7 +3,7 @@
     <tr><td style="{!! $font !!}font-size:13px;line-height:22px;color:#5F5E5A;">
         <span style="font-size:{{ $nameSize - 2 }}px;font-weight:bold;color:{{ $settings->primaryColor }};">{{ $name }}</span>
         @if ($secondaryName !== null)
-            &nbsp;&#32;<span dir="{{ $otherDir }}" style="color:{{ $settings->primaryColor }};unicode-bidi:embed;">{{ $secondaryName }}</span>
+            &nbsp;&#32;<span dir="{{ $otherDir }}" style="color:{{ $settings->primaryColor }};direction:{{ $otherDir }};unicode-bidi:embed;">{{ $secondaryName }}</span>
         @endif
         @foreach (array_filter([implode(' · ', $position), $company]) as $part)
             &nbsp;&nbsp;{!! $separator !!}&nbsp;&#32;{{ $part }}

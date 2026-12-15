@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Signature;
 
+use Illuminate\Console\Scheduling\Event as ScheduledEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
@@ -198,6 +201,32 @@ class RoundcubeIdentityTest extends DatabaseTestCase
         // Past the minute either way that a timestamp is good for.
         $this->travel(4)->minutes();
         $this->pull('nobody@nowhere.ps', ['nonce' => $nonce])->assertUnauthorized();
+    }
+
+    /**
+     * The database store never removes what nobody asks for again, and a nonce is never asked for again.
+     */
+    public function test_expired_nonces_are_removed_every_day(): void
+    {
+        config(['cache.default' => 'database']);
+        $count = fn (): int => DB::table('cache')->where('key', 'like', '%roundcube-nonce:%')->count();
+
+        $this->pull('nobody@nowhere.ps')->assertOk();
+        Cache::put('something-else', 1, 60);
+        $this->artisan('roundcube:forget-nonces')->assertSuccessful();
+        $this->assertSame(1, $count(), 'A nonce that still counts was removed.');
+
+        $this->travel(6)->minutes();
+        $this->artisan('roundcube:forget-nonces')->assertSuccessful();
+        $this->assertSame(0, $count());
+        $this->assertSame(1, DB::table('cache')->where('key', 'like', '%something-else')->count());
+
+        // Nothing to do, and nothing wrong, with a store that forgets by itself.
+        config(['cache.default' => 'array']);
+        $this->artisan('roundcube:forget-nonces')->assertSuccessful();
+
+        $event = collect(app(Schedule::class)->events())->first(fn (ScheduledEvent $event) => str_contains((string) $event->command, 'roundcube:forget-nonces'));
+        $this->assertSame('30 3 * * *', $event?->expression);
     }
 
     /**

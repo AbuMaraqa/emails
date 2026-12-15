@@ -18,6 +18,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class VerifyRoundcubeSignature
 {
+    /** Where the used nonces are kept in the cache. */
+    public const NONCE_KEY = 'roundcube-nonce:';
+
     /** Seconds the two clocks may differ. */
     private const CLOCK_TOLERANCE = 60;
 
@@ -90,7 +93,7 @@ class VerifyRoundcubeSignature
             return 'signature';
         }
 
-        return Cache::add('roundcube-nonce:'.$nonce, true, self::NONCE_LIFETIME) ? null : 'repeated';
+        return Cache::add(self::NONCE_KEY.$nonce, true, self::NONCE_LIFETIME) ? null : 'repeated';
     }
 
     /**

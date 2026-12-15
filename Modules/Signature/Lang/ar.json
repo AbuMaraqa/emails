@@ -140,7 +140,7 @@
     "Each mail account gets a signature. Add the first one, then come back here.": "لكل حساب بريد توقيع. أضف أول حساب ثم عُد إلى هنا.",
     "Has a signature": "له توقيع",
     "View": "عرض",
-    "Reached their mail": "وصل إلى بريده",
+    "Delivered to Roundcube": "وصل إلى Roundcube",
     "Has not reached it yet": "لم يصل بعد",
     "My signature": "توقيعي",
     "It shows under the messages you send. Copy it once, and put it in your mail.": "يظهر أسفل رسائلك. انسخه مرة واحدة وضعه في بريدك.",

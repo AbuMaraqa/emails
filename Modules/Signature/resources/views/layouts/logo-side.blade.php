@@ -16,7 +16,7 @@
                         &nbsp;&nbsp;{!! $separator !!}&nbsp;&#32;&nbsp;
                     @endif
                     @if ($secondaryCompany !== null)
-                        <span dir="{{ $otherDir }}" style="color:#5F5E5A;unicode-bidi:embed;">{{ $secondaryCompany }}</span>
+                        <span dir="{{ $otherDir }}" style="color:#5F5E5A;direction:{{ $otherDir }};unicode-bidi:embed;">{{ $secondaryCompany }}</span>
                     @endif
                 </td></tr>
             </table>
