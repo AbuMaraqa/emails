@@ -7,8 +7,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The employee area (/me) is for a user linked to an employee record (User::employee). Anyone
- * else, staff included, gets 403. Guests pass: `auth` handles them.
+ * The employee area (/me) is for a user linked to an active employee record (User::employee).
+ * Anyone else, staff and employees who left included, gets 403. Guests pass: `auth` handles them.
  */
 class EnsureEmployee
 {
@@ -16,7 +16,7 @@ class EnsureEmployee
     {
         $user = $request->user();
 
-        abort_if($user && ($user->isStaff() || $user->employee === null), 403);
+        abort_if($user && ($user->isStaff() || ! $user->employee?->isActive()), 403);
 
         return $next($request);
     }

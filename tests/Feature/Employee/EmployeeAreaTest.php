@@ -3,12 +3,18 @@
 namespace Tests\Feature\Employee;
 
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
+use Modules\Employee\Entities\Employee;
+use Modules\Employee\Enums\EmployeeStatus;
+use Modules\Employee\Services\EmployeeCsvService;
 use Spatie\Activitylog\Models\Activity;
 use Tests\Concerns\MakesEmployees;
 use Tests\DatabaseTestCase;
@@ -204,6 +210,87 @@ class EmployeeAreaTest extends DatabaseTestCase
             ->assertInertia(fn (Assert $page) => $page->where('employee.name', 'Shadi Test'));
     }
 
+    public function test_employee_who_is_not_active_cannot_open_or_change_me(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $company->update(['profile_approval_required' => false]);
+        [$employee, $user] = $this->linkedEmployee($company, 'Shadi', ['extension' => '100']);
+
+        foreach ([EmployeeStatus::INACTIVE, EmployeeStatus::LEFT] as $status) {
+            $employee->update(['status' => $status]);
+
+            $this->actingAs($user->fresh())
+                ->get($this->siteUrl('/ar/me'))
+                ->assertForbidden()
+                ->assertInertia(fn (Assert $page) => $page->component('Errors/Error')->where('status', 403));
+            $this->actingAs($user->fresh())
+                ->put($this->siteUrl('/ar/me'), ['extension' => '999'])
+                ->assertForbidden();
+        }
+
+        $this->assertSame('100', $employee->fresh()->extension);
+
+        $employee->update(['status' => EmployeeStatus::ACTIVE]);
+        $this->actingAs($user->fresh())->get($this->siteUrl('/ar/me'))->assertOk();
+    }
+
+    public function test_employee_who_is_not_active_is_not_invited(): void
+    {
+        Notification::fake();
+
+        $company = $this->makeCompany('Mazaya');
+        $employee = $this->makeEmployee($company, 'Shadi', 'Test', ['status' => EmployeeStatus::LEFT]);
+
+        $this->actingAs($this->companyAdmin($company))
+            ->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => 'shadi@mazaya.ps'])
+            ->assertSessionHasErrors('email');
+
+        $this->assertNull($employee->fresh()->user_id);
+        $this->assertFalse(User::query()->where('email', 'shadi@mazaya.ps')->exists());
+        Notification::assertNothingSent();
+    }
+
+    /**
+     * However an employee stops being active (form, bulk action, import, deletion), their sign-in
+     * is signed out everywhere.
+     */
+    public function test_employee_who_leaves_is_signed_out_everywhere(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $admin = $this->companyAdmin($company);
+
+        $ways = [
+            'edit' => fn (Employee $employee) => $this->actingAs($admin)->put($this->siteUrl("/ar/admin/employees/{$employee->id}"), [
+                'translations' => ['ar' => ['first_name' => 'Edit', 'last_name' => 'Test'], 'en' => ['first_name' => 'Edit', 'last_name' => 'Test']],
+                'status' => EmployeeStatus::LEFT->value,
+            ]),
+            'bulk' => fn (Employee $employee) => $this->actingAs($admin)->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'deactivate', 'ids' => [$employee->id], 'company_id' => $company->id]),
+            'bulk delete' => fn (Employee $employee) => $this->actingAs($admin)->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'delete', 'ids' => [$employee->id], 'company_id' => $company->id]),
+            'import' => fn (Employee $employee) => $this->actingAs($admin)->post($this->siteUrl('/ar/admin/employees/import'), [
+                'company_id' => $company->id,
+                'file' => UploadedFile::fake()->createWithContent('employees.csv', implode(',', EmployeeCsvService::COLUMNS)."\n{$employee->employee_number},أ,ب,A,B,,,,,,,left\n"),
+            ]),
+            'delete' => fn (Employee $employee) => $this->actingAs($admin)->delete($this->siteUrl("/ar/admin/employees/{$employee->id}")),
+        ];
+
+        [, $staying] = $this->linkedEmployee($company, 'Staying');
+        $this->openSession($staying);
+
+        foreach (array_keys($ways) as $i => $way) {
+            [$employee, $user] = $this->linkedEmployee($company, 'Leaving', ['employee_number' => "E-{$i}"]);
+            $user->forceFill(['remember_token' => 'old-remember-token'])->saveQuietly();
+            $this->openSession($user);
+
+            $ways[$way]($employee)->assertSessionHasNoErrors();
+
+            $this->assertFalse(Employee::withoutCompanyScope()->whereKey($employee->id)->where('status', EmployeeStatus::ACTIVE)->exists(), "{$way}: the employee must have left.");
+            $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
+            $this->assertNotSame('old-remember-token', $user->fresh()->remember_token, "{$way} must end the remember-me cookie.");
+        }
+
+        $this->assertDatabaseHas('sessions', ['user_id' => $staying->id]);
+    }
+
     public function test_employee_still_gets_403_on_admin(): void
     {
         $company = $this->makeCompany('Mazaya');
@@ -246,6 +333,21 @@ class EmployeeAreaTest extends DatabaseTestCase
         $this->assertNull($foreignEmployee->fresh()->user_id);
         $this->assertFalse(User::query()->where('email', 'stranger@foreign.ps')->exists());
         Notification::assertNothingSent();
+    }
+
+    /**
+     * A row in the database session table, as a signed-in browser leaves it.
+     */
+    private function openSession(User $user): void
+    {
+        DB::table('sessions')->insert([
+            'id' => Str::random(40),
+            'user_id' => $user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Test',
+            'payload' => base64_encode(serialize([])),
+            'last_activity' => now()->getTimestamp(),
+        ]);
     }
 
     private function employeeAccount(string $email, Company ...$companies): User

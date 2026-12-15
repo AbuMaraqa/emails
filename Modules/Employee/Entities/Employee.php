@@ -107,7 +107,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
 
     /**
      * The department must be one of the employee's own company, whoever saves (form, import, code).
-     * Runs after BelongsToCompany has given a new employee its company.
+     * Runs after BelongsToCompany has given a new employee its company. An employee who stops being
+     * active, or is deleted, is signed out everywhere.
      */
     protected static function booted(): void
     {
@@ -128,6 +129,14 @@ class Employee extends Model implements TranslatableContract, HasMedia
 
         static::creating($check);
         static::updating($check);
+
+        // من ترك العمل أو أُوقف أو حُذف يُسجَّل خروجه من كل مكان، أيًّا كانت طريقة التعديل
+        static::updated(function (Employee $employee): void {
+            if ($employee->wasChanged('status') && ! $employee->isActive()) {
+                $employee->user?->endSessions();
+            }
+        });
+        static::deleted(fn (Employee $employee) => $employee->user?->endSessions());
     }
 
     public function createdBy(): BelongsTo
@@ -360,6 +369,10 @@ class Employee extends Model implements TranslatableContract, HasMedia
     public function invite(string $email): User
     {
         $email = Str::lower(trim($email));
+
+        if (! $this->isActive()) {
+            throw ValidationException::withMessages(['email' => __('This employee is not active. Set their status to active first.')]);
+        }
 
         $user = DB::transaction(function () use ($email): User {
             $user = User::query()->where('email', $email)->first();
