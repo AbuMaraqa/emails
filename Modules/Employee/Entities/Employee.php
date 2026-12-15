@@ -352,9 +352,10 @@ class Employee extends Model implements TranslatableContract, HasMedia
     /**
      * Gives the employee a sign-in to their own area (/me) and e-mails them a link to choose a
      * password (Laravel's password-reset link). The account is found by e-mail or created: role
-     * Employee, active, a random password nobody knows, the employee's company. An e-mail of a staff
-     * account, or of an account linked to another employee, is refused. Inviting again sends a new
-     * link. Audited on the account (`invited`).
+     * Employee, active, a random password nobody knows, the employee's company. An existing account
+     * is used only when it is an active employee's whose every company the inviter reaches: it is
+     * never switched on, given another role or taken from another company. Inviting again sends a
+     * new link. Audited on the account (`invited`).
      */
     public function invite(string $email): User
     {
@@ -368,8 +369,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
                 throw ValidationException::withMessages(['email' => __('This employee already has an account with :email.', ['email' => $linked->email])]);
             }
 
-            if ($user?->isStaff()) {
-                throw ValidationException::withMessages(['email' => __('This e-mail belongs to an admin account. Use the employee\'s own e-mail.')]);
+            if ($user !== null) {
+                $this->ensureInvitable($user);
             }
 
             if ($user && static::withoutCompanyScope()->where('user_id', $user->id)->whereKeyNot($this->id)->exists()) {
@@ -386,11 +387,6 @@ class Employee extends Model implements TranslatableContract, HasMedia
                 ]);
                 // يثبت امتلاكه للبريد حين يفتح رابط اختيار كلمة المرور
                 $user->forceFill(['email_verified_at' => now()])->save();
-            } elseif (! $user->isActive()) {
-                $user->update(['status' => UserStatus::ACTIVE]);
-            }
-
-            if (! $user->hasRole(UserRole::EMPLOYEE->value)) {
                 $user->setRole(Role::findByName(UserRole::EMPLOYEE->value, 'web'));
             }
 
@@ -412,6 +408,30 @@ class Employee extends Model implements TranslatableContract, HasMedia
         $user->sendPasswordResetNotification(Password::broker()->createToken($user));
 
         return $user;
+    }
+
+    /**
+     * Whether an existing account may become (or stay) this employee's. One that belongs to a
+     * company the inviter does not reach gets a neutral answer: it does not say where it belongs.
+     */
+    private function ensureInvitable(User $user): void
+    {
+        $actor = auth()->user();
+        $foreign = $actor instanceof User
+            ? $user->belongsOutsideReachOf($actor)
+            : array_diff($user->companyIds(), [$this->company_id]) !== [];
+
+        $message = match (true) {
+            $foreign => __('This e-mail cannot be used for this employee. Use another one.'),
+            $user->isStaff() => __('This e-mail belongs to an admin account. Use the employee\'s own e-mail.'),
+            ! $user->hasRole(UserRole::EMPLOYEE->value) => __('This e-mail cannot be used for this employee. Use another one.'),
+            ! $user->isActive() => __('This account is inactive. Activate it from the Users page, then send the invitation.'),
+            default => null,
+        };
+
+        if ($message !== null) {
+            throw ValidationException::withMessages(['email' => $message]);
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ namespace Tests\Feature\Employee;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
@@ -85,6 +86,75 @@ class EmployeeAreaTest extends DatabaseTestCase
         $this->actingAs($itAdmin)
             ->post($this->siteUrl("/ar/admin/employees/{$third->id}/invite"), ['email' => 'lina@mazaya.ps'])
             ->assertForbidden();
+    }
+
+    /**
+     * An account of another company is never pulled into this one by its e-mail, nor switched on
+     * again, and the answer does not say where it belongs.
+     */
+    public function test_inviting_never_takes_an_account_of_another_company(): void
+    {
+        Notification::fake();
+
+        $own = $this->makeCompany('Own');
+        $foreign = $this->makeCompany('Foreign');
+        $admin = $this->companyAdmin($own);
+        $employee = $this->makeEmployee($own, 'Shadi');
+
+        $disabled = $this->employeeAccount('disabled@foreign.ps', $foreign);
+        $disabled->update(['status' => UserStatus::INACTIVE]);
+        $active = $this->employeeAccount('active@foreign.ps', $foreign);
+        $shared = $this->employeeAccount('shared@foreign.ps', $own, $foreign);
+        $staff = $this->companyAdmin($foreign);
+
+        foreach ([$disabled, $active, $shared, $staff] as $user) {
+            $companies = $user->companyIds();
+            $status = $user->status;
+
+            $this->actingAs($admin)
+                ->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => $user->email])
+                ->assertSessionHasErrors(['email' => __('This e-mail cannot be used for this employee. Use another one.')]);
+
+            $fresh = User::query()->findOrFail($user->id);
+            $this->assertSame($status, $fresh->status);
+            $this->assertSame($companies, $fresh->companyIds());
+            $this->assertNull($employee->fresh()->user_id);
+        }
+
+        Notification::assertNothingSent();
+    }
+
+    public function test_inviting_never_switches_a_disabled_account_on(): void
+    {
+        Notification::fake();
+
+        $company = $this->makeCompany('Mazaya');
+        $admin = $this->companyAdmin($company);
+        $employee = $this->makeEmployee($company, 'Shadi');
+        $disabled = $this->employeeAccount('shadi@mazaya.ps', $company);
+        $disabled->update(['status' => UserStatus::INACTIVE]);
+
+        $invite = fn () => $this->actingAs($admin)->post($this->siteUrl("/ar/admin/employees/{$employee->id}/invite"), ['email' => 'shadi@mazaya.ps']);
+
+        $invite()->assertSessionHasErrors(['email' => __('This account is inactive. Activate it from the Users page, then send the invitation.')]);
+        $this->assertSame(UserStatus::INACTIVE, $disabled->fresh()->status);
+        $this->assertNull($employee->fresh()->user_id);
+
+        // Nor when it is already this employee's account.
+        $employee->forceFill(['user_id' => $disabled->id])->save();
+        $invite()->assertSessionHasErrors('email');
+        $this->assertSame(UserStatus::INACTIVE, $disabled->fresh()->status);
+
+        // An account with no Employee role is not turned into one.
+        $noRole = User::factory()->create(['email' => 'norole@mazaya.ps']);
+        $noRole->companies()->attach($company->id);
+        $other = $this->makeEmployee($company, 'Rami');
+        $this->actingAs($admin)
+            ->post($this->siteUrl("/ar/admin/employees/{$other->id}/invite"), ['email' => 'norole@mazaya.ps'])
+            ->assertSessionHasErrors('email');
+        $this->assertSame([], $noRole->fresh()->getRoleNames()->all());
+
+        Notification::assertNothingSent();
     }
 
     public function test_employee_lands_on_me_after_login(): void
@@ -176,5 +246,14 @@ class EmployeeAreaTest extends DatabaseTestCase
         $this->assertNull($foreignEmployee->fresh()->user_id);
         $this->assertFalse(User::query()->where('email', 'stranger@foreign.ps')->exists());
         Notification::assertNothingSent();
+    }
+
+    private function employeeAccount(string $email, Company ...$companies): User
+    {
+        $user = User::factory()->create(['email' => $email]);
+        $user->assignRole(UserRole::EMPLOYEE->value);
+        $user->companies()->attach(array_map(fn (Company $company) => $company->id, $companies));
+
+        return $user;
     }
 }
