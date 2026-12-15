@@ -8,6 +8,7 @@ use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Mail\Enums\AccountType;
 use Modules\Signature\Entities\Signature;
 use Modules\Signature\Entities\Template;
 use Modules\Signature\Enums\TemplateStatus;
@@ -248,7 +249,10 @@ class TemplatePagesTest extends DatabaseTestCase
     {
         $company = $this->makeCompany('Mazaya');
         $employee = $this->makeEmployee($company, 'Shadi', '<script>alert(1)</script>');
-        $this->makeAccount($this->makeDomain($company, 'mazayaco.ps'), 'shadi', ['employee_id' => $employee->id]);
+        $domain = $this->makeDomain($company, 'mazayaco.ps');
+        // A shared mailbox they answer for is not their address.
+        $this->makeAccount($domain, 'info', ['employee_id' => $employee->id, 'type' => AccountType::SHARED]);
+        $this->makeAccount($domain, 'shadi', ['employee_id' => $employee->id]);
         $template = $this->makeTemplate($company);
         $admin = $this->companyAdmin($company);
         $url = $this->siteUrl("/ar/admin/templates/{$template->id}/preview");

@@ -13,6 +13,7 @@ use Modules\Employee\Entities\Employee;
 use Modules\Employee\Enums\EmployeeStatus;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountStatus;
+use Modules\Mail\Enums\AccountType;
 use Modules\Signature\Entities\Template;
 use Tests\Concerns\MakesSignatures;
 use Tests\DatabaseTestCase;
@@ -107,6 +108,18 @@ class SignaturePagesTest extends DatabaseTestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('signatures.0.signatures', 0)
                 ->where('signatures.0.reason', ['text' => __('Your company has not published a signature yet. It shows here when it does.', [], 'ar'), 'action' => null]));
+    }
+
+    public function test_employee_copies_the_signature_of_a_shared_mailbox_they_answer_for(): void
+    {
+        [, $employee, $account, $user] = $this->signedCompany('Mazaya', 'mazayaco.ps', 'Shadi');
+        $this->makeAccount($account->domain()->withoutGlobalScopes()->first(), 'info', ['employee_id' => $employee->id, 'type' => AccountType::SHARED]);
+
+        $signatures = collect($this->actingAs($user)->get($this->siteUrl('/ar/me'))->assertOk()->viewData('page')['props']['signatures'])->keyBy('email');
+
+        $this->assertStringContainsString('Shadi Test', $signatures['shadi@mazayaco.ps']['signatures'][0]['html']);
+        $this->assertStringContainsString('Mazaya', $signatures['info@mazayaco.ps']['signatures'][0]['html']);
+        $this->assertStringNotContainsString('Shadi', $signatures['info@mazayaco.ps']['signatures'][0]['html']);
     }
 
     public function test_account_without_template_says_why(): void

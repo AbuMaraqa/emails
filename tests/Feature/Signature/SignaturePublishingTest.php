@@ -14,6 +14,7 @@ use Modules\Employee\Enums\SocialPlatform;
 use Modules\Employee\Services\EmployeeCsvService;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountStatus;
+use Modules\Mail\Enums\AccountType;
 use Modules\Signature\Entities\Signature;
 use Modules\Signature\Entities\Template;
 use Modules\Signature\Enums\TemplateStatus;
@@ -316,6 +317,63 @@ class SignaturePublishingTest extends DatabaseTestCase
         // Nothing usable chosen: the default language.
         $this->account->update(['signature_locales' => ['xx']]);
         $this->assertSame(['en'], Signature::pluck('locale')->all());
+    }
+
+    /**
+     * info@ speaks for the company whoever is responsible for it: none of that employee's details,
+     * none of the templates given to them or their department, and it stays when they leave.
+     */
+    public function test_a_shared_mailbox_speaks_for_the_company(): void
+    {
+        $this->company->update(['phone' => '02 555 5555', 'website' => 'https://mazayaco.ps']);
+        $this->employee->update(['work_phone' => '02 111 2222', 'mobile_phone' => '0599 000 111']);
+        $this->employee->addPhoto(UploadedFile::fake()->image('me.png', 400, 400));
+        $domain = $this->account->domain()->withoutGlobalScopes()->first();
+        $department = $this->employee->department()->withoutGlobalScopes()->first();
+        $templates = collect(['company', 'domain', 'department', 'employee'])->mapWithKeys(fn (string $level) => [$level => $this->published($this->makeTemplate($this->company, $level))]);
+        $this->company->update(['signature_template_id' => $templates['company']->id]);
+        $department->update(['signature_template_id' => $templates['department']->id]);
+        $this->assertStringContainsString('Shadi Maraqa', $this->html());
+
+        // Changing the type draws it again, at once.
+        $this->account->update(['type' => AccountType::SHARED]);
+
+        foreach (['Mazaya', '02 555 5555', 'https://mazayaco.ps', 'shadi@mazayaco.ps'] as $text) {
+            $this->assertStringContainsString($text, $this->html());
+        }
+
+        foreach (['Shadi', '02 111 2222', '0599 000 111', '/media/signature/photo/', 'Sales'] as $text) {
+            $this->assertStringNotContainsString($text, $this->html());
+        }
+
+        $this->assertSame('company', $this->account->signatureTemplate()?->name);
+        $this->employee->update(['signature_template_id' => $templates['employee']->id]);
+        $this->assertSame('company', $this->account->signatureTemplate()?->name);
+        $domain->update(['signature_template_id' => $templates['domain']->id]);
+        $this->assertSame('domain', $this->account->signatureTemplate()?->name);
+
+        // Publishing says the same number.
+        $signed = fn (string $level) => $templates[$level]->signedAccounts(Account::withoutCompanyScope())->count();
+        $this->assertSame([1, 0, 0], [$signed('domain'), $signed('department'), $signed('employee')]);
+
+        // Whoever is responsible for it may be away, leave or be deleted.
+        $this->employee->update(['status' => EmployeeStatus::LEFT]);
+        $this->assertStringContainsString('Mazaya', $this->html());
+        $this->assertSame(1, $signed('domain'));
+        $this->employee->delete();
+        $this->assertStringContainsString('Mazaya', $this->html());
+        $this->assertSame(1, $signed('domain'));
+
+        // A personal one of the same employee goes, as before; an alias too.
+        foreach ([AccountType::PERSONAL, AccountType::ALIAS] as $type) {
+            $this->account->update(['type' => $type]);
+            $this->assertSame('', $this->html());
+        }
+
+        $this->employee->restore();
+        $this->employee->update(['status' => EmployeeStatus::ACTIVE]);
+        $this->assertStringContainsString('Shadi Maraqa', $this->html());
+        $this->assertSame('employee', $this->account->signatureTemplate()?->name);
     }
 
     /**
