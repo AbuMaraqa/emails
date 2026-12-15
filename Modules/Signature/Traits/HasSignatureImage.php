@@ -4,6 +4,7 @@ namespace Modules\Signature\Traits;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Modules\Signature\Support\PublicAddress;
 
 /**
  * An employee or a company whose image appears in signatures. The image has one public address for
@@ -31,19 +32,10 @@ trait HasSignatureImage
     }
 
     /**
-     * The absolute address, from APP_URL whoever asks (a page, a job, the console), and always
-     * https on the live site: mail clients load nothing else.
-     *
      * @param  array<string, string>  $query
      */
     protected function signatureImageUrl(string $kind, array $query = []): string
     {
-        $root = rtrim((string) config('app.url'), '/');
-
-        if (app()->isProduction()) {
-            $root = preg_replace('~^http://~i', 'https://', $root);
-        }
-
-        return $root.route('signature-images.show', ['kind' => $kind, 'token' => $this->signatureToken(), ...$query], absolute: false);
+        return PublicAddress::of(route('signature-images.show', ['kind' => $kind, 'token' => $this->signatureToken(), ...$query], absolute: false));
     }
 }
