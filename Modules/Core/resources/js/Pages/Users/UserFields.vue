@@ -76,7 +76,7 @@ const companiesError = computed(() => {
                     v-else
                     v-model="form.companies as (string | number)[]"
                     :options="companyOptions"
-                    required
+                    :required="!locked"
                     :placeholder="t('Select companies')"
                     :hint="t('The account sees and manages only these companies.')"
                     :error="companiesError"

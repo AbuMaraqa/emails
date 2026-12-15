@@ -52,7 +52,8 @@ class UserRequest extends FormRequest
         if ($this->accountIsLocked()) {
             return [
                 ...$this->lockedRules($user),
-                'companies' => ['required', 'array'],
+                // قد تكون فارغة هنا فقط: يغادر شركات المدير ويبقى في شركاته الأخرى
+                'companies' => ['present', 'array'],
                 'companies.*' => ['integer', 'distinct', $this->companyRule()],
             ];
         }

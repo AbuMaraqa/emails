@@ -223,6 +223,35 @@ class UserCompaniesTest extends DatabaseTestCase
         $this->assertSame('Renamed', User::find($shared->id)->name);
     }
 
+    /**
+     * Someone who stopped working in the actor's company but still works elsewhere leaves it: the
+     * list may be empty only for them.
+     */
+    public function test_company_admin_removes_a_shared_user_from_their_only_company(): void
+    {
+        $own = $this->company('own');
+        $foreign = $this->company('foreign');
+        $admin = $this->companyAdmin($own);
+        $shared = $this->userIn(UserRole::IT_ADMIN, $own, $foreign);
+        $colleague = $this->userIn(UserRole::IT_ADMIN, $own);
+
+        // Someone with no other company must keep one, and a form that says nothing changes nothing.
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$colleague->id}"), $this->edit(['name' => $colleague->name, 'email' => $colleague->email, 'companies' => []]))
+            ->assertSessionHasErrors('companies');
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$shared->id}"), [])
+            ->assertSessionHasErrors('companies');
+        $this->assertEqualsCanonicalizing([$own->id, $foreign->id], User::find($shared->id)->companyIds());
+
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$shared->id}"), ['companies' => []])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$foreign->id], User::find($shared->id)->companyIds());
+
+        $this->actingAs($admin)->get($this->siteUrl("/ar/admin/users/{$shared->id}/edit"))->assertNotFound();
+    }
+
     public function test_company_admin_cannot_reset_the_password_of_a_user_shared_with_another_company(): void
     {
         $own = $this->company('own');
