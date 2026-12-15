@@ -1,0 +1,88 @@
+<script setup lang="ts">
+import { Link, router } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+import type { Option } from '@/Components/form/SelectInput.vue';
+import DataTable from '@/Components/table/DataTable.vue';
+import RowMenu from '@/Components/table/RowMenu.vue';
+import Badge from '@/Components/ui/Badge.vue';
+import Button from '@/Components/ui/Button.vue';
+import DropdownItem from '@/Components/ui/DropdownItem.vue';
+import DropdownSeparator from '@/Components/ui/DropdownSeparator.vue';
+import PageHeader from '@/Components/ui/PageHeader.vue';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
+import { confirm } from '@/lib/confirm';
+import { can, t } from '@/lib/i18n';
+import { Pencil, Trash2 } from '@/lib/icons';
+import { route } from '@/lib/route';
+import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
+
+defineOptions({ layout: AdminLayout });
+
+interface Row {
+    id: number;
+    name: string;
+    company: string | null;
+    status: number;
+    status_label: string;
+    sort_order: number;
+    created_at: string | null;
+    updated_at: string | null;
+    can_update: boolean;
+    can_delete: boolean;
+}
+
+const props = defineProps<{ table: TablePayload<Row>; statusOptions: Option[]; allCompanies: boolean }>();
+
+/** DepartmentStatus: 1 active, 0 inactive. */
+const ACTIVE = 1;
+
+const columns = computed<TableColumn[]>(() => [
+    { key: 'name', label: t('Name') },
+    ...(props.allCompanies ? [{ key: 'company', label: t('Company') }] : []),
+    { key: 'status', label: t('Status'), sort: 'status' },
+    { key: 'sort_order', label: t('Order'), sort: 'sort_order', toggleable: true },
+    { key: 'created_at', label: t('Created At'), sort: 'created_at', toggleable: true },
+    { key: 'updated_at', label: t('Updated At'), sort: 'updated_at', toggleable: true, hidden: true },
+]);
+
+const filters = computed<TableFilter[]>(() => [
+    { key: 'status', label: t('Status'), options: props.statusOptions },
+    { type: 'text', key: 'name', label: t('Name') },
+    { type: 'date-range', key: 'created_at', label: t('Created At') },
+]);
+
+async function remove(row: Row): Promise<void> {
+    if (await confirm({ title: t('Delete :name?', { name: row.name }), description: t('The department leaves the lists. Its data stays in the database.') })) {
+        router.delete(route('departments.destroy', row.id), { preserveScroll: true });
+    }
+}
+</script>
+
+<template>
+    <PageHeader :title="t('Departments List')" :count="table.meta.total">
+        <template #actions>
+            <Button v-if="can('Department Create')" variant="primary" :href="route('departments.add')">{{ t('Add Department') }}</Button>
+        </template>
+    </PageHeader>
+
+    <DataTable :table="table" :columns="columns" :filters="filters" :empty-title="t('No departments found')" :empty-text="t('Add the departments of the current company.')">
+        <template #cell-name="{ row }">
+            <Link v-if="can('Department Update') && row.can_update" :href="route('departments.edit', row.id)" class="font-medium text-brand-600 hover:underline dark:text-brand-400">{{ row.name }}</Link>
+            <span v-else class="font-medium">{{ row.name }}</span>
+        </template>
+        <template #cell-status="{ row }">
+            <Badge :tone="row.status === ACTIVE ? 'success' : 'neutral'" dot>{{ row.status_label }}</Badge>
+        </template>
+        <template #cell-sort_order="{ row }">
+            <span class="tabular">{{ row.sort_order }}</span>
+        </template>
+        <template #actions="{ row }">
+            <RowMenu>
+                <DropdownItem v-if="can('Department Update') && row.can_update" :href="route('departments.edit', row.id)"><Pencil />{{ t('Edit') }}</DropdownItem>
+                <DropdownSeparator v-if="can('Department Delete') && row.can_delete" />
+                <DropdownItem v-if="can('Department Delete') && row.can_delete" destructive @select="remove(row)"><Trash2 />{{ t('Delete') }}</DropdownItem>
+            </RowMenu>
+        </template>
+    </DataTable>
+</template>

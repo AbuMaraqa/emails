@@ -1,0 +1,19 @@
+{
+    "Departments": "الأقسام",
+    "Department Management": "إدارة الأقسام",
+
+    "Departments List": "قائمة الأقسام",
+    "Add Department": "إضافة قسم",
+    "Edit Department": "تعديل القسم",
+    "Department Information": "بيانات القسم",
+    "Department saved successfully.": "أُضيف القسم.",
+    "Department updated successfully.": "حُفظت تعديلات القسم.",
+    "Department deleted successfully.": "حُذف القسم.",
+    "No departments found": "لا توجد أقسام",
+    "Add the departments of the current company.": "أضف أقسام الشركة الحالية.",
+    "Order": "الترتيب",
+    "Smaller numbers come first.": "الأرقام الأصغر تظهر أولًا.",
+    "This company already has a department with this name.": "يوجد في هذه الشركة قسم بهذا الاسم.",
+    "The department leaves the lists. Its data stays in the database.": "سيختفي القسم من القوائم، وتبقى بياناته محفوظة في قاعدة البيانات.",
+    "Choose a company from the list at the top of the page before adding.": "اختر شركة من القائمة أعلى الصفحة قبل الإضافة."
+}

@@ -3,6 +3,7 @@ import type { Component } from 'vue';
 import ActivityIcon from '~icons/solar/history-bold-duotone';
 import BoxIcon from '~icons/solar/box-bold-duotone';
 import CompaniesIcon from '~icons/solar/buildings-2-bold-duotone';
+import DepartmentsIcon from '~icons/solar/structure-bold-duotone';
 import DomainsIcon from '~icons/solar/global-bold-duotone';
 import EmployeesIcon from '~icons/solar/users-group-two-rounded-bold-duotone';
 import HomeIcon from '~icons/solar/home-2-bold-duotone';
@@ -17,6 +18,7 @@ import UsersIcon from '~icons/solar/users-group-rounded-bold-duotone';
 export const navIcons: Record<string, Component> = {
     home: HomeIcon,
     companies: CompaniesIcon,
+    departments: DepartmentsIcon,
     domains: DomainsIcon,
     employees: EmployeesIcon,
     mail: MailIcon,

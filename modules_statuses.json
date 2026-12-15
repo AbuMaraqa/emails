@@ -1,5 +1,6 @@
 {
     "Core": true,
     "Company": true,
-    "Mail": true
+    "Mail": true,
+    "Employee": true
 }
