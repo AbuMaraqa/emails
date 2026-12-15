@@ -1,0 +1,49 @@
+# Maraqa Mail Platform — notes for Claude
+
+One admin site for the owner's companies (Mazaya, ovaletestore, maraqatech, ...): companies, domains,
+employees, mailboxes and email signatures, with a Roundcube plugin that pulls each employee's identity.
+It runs as its own site on the FastPanel server, next to Roundcube. User-facing replies are in Arabic.
+
+- Design: `docs/superpowers/specs/2026-12-15-maraqa-mail-design.md`
+- Plans: `docs/superpowers/plans/`
+
+## Stack
+
+Laravel 13, PHP 8.4, MySQL 8.4, nwidart modules 13, Fortify, Inertia 3 + Vue 3 + TypeScript, Tailwind,
+spatie permission / activitylog 5 / medialibrary / settings / query-builder, astrotomic translatable.
+The admin frontend (shell, components, design tokens) comes from `D:\projects\brand4all` (read only).
+
+## The owner's structure comes first
+
+Copy the owner's own files in `D:\projects\core` at commit `bf8a0e3` (see `~/.claude/CLAUDE.md`):
+`Modules/Items` migrations, entities, enums, permission seeders, routes. Never invent a pattern.
+
+- Layering: controllers work with the models directly; logic on the models. Services only for real
+  processes (FastPanel adapter, DNS checks, signature rendering, image processing, Roundcube sync,
+  sidebar). No repositories, no `Contracts/`.
+- Every module: `config/config.php` with `table_prefix`; tables `<prefix><plural>` (e.g. `company_companies`).
+- Migrations: `php artisan module:make-migration`, one table per file, translations right after the parent,
+  prefix inline via `config('<module>.table_prefix')`, no guards, no data.
+- Admin pages: `Modules/<M>/Http/Controllers/Admin/<Entity>Controller.php`, Vue
+  `Modules/<M>/resources/js/Pages/<Entity>/{Index,Add,Edit}.vue`, routes `auth,verified` → `{locale}` →
+  `admin` + `staff`, names `<plural>.index/add/store/edit/update/destroy`, `->can(...)` on every route.
+- Texts: English keys, Arabic in `Modules/<M>/Lang/ar.json`, following `node_modules/ux-araby`.
+
+## Multi-company
+
+One database. Tables owned by a company carry `company_id`; isolation is enforced by a global scope,
+scoped `exists` rules and policies (phase 2). Never rely on hiding things in the UI.
+
+## Safety
+
+- Never store, log or return a mailbox password. Never run shell commands from the app.
+- Never write FastPanel, Roundcube, Exim or Dovecot files or databases.
+- Never invent FastPanel API endpoints; unsupported operations return `unsupported`.
+
+## Local
+
+- Databases `maraqa_mail` and `maraqa_mail_testing` on Laragon MySQL (root, no password).
+- `php artisan serve --port=8760` and `npm run dev`. Other projects hold 8000/8001/8010/8080/8710/8730/8740/8750.
+- `php artisan migrate:fresh --seed`; the Super Admin comes from `ADMIN_*` in `.env` (no default password).
+- Tests: `php artisan test` (PHPUnit, `Tests\DatabaseTestCase` on `maraqa_mail_testing`).
+  Vitest: `npm run test:js` from PowerShell, not Git Bash.

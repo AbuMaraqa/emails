@@ -78,7 +78,12 @@ return [
     |
     */
 
-    'locale' => env('APP_LOCALE', 'en'),
+    'locale' => env('APP_LOCALE', 'ar'),
+
+    'locales' => [
+        'ar' => ['native' => 'العربية', 'dir' => 'rtl', 'flag' => 'PS'],
+        'en' => ['native' => 'English', 'dir' => 'ltr', 'flag' => 'US'],
+    ],
 
     'fallback_locale' => env('APP_FALLBACK_LOCALE', 'en'),
 
