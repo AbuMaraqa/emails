@@ -201,7 +201,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
      */
     public function replaceSocialLinks(array $links): void
     {
-        $this->socialLinks()->delete();
+        // One by one: the Signature module hears of each, and draws the signature without it.
+        $this->socialLinks()->get()->each->delete();
 
         foreach (array_values($links) as $index => $link) {
             $this->socialLinks()->create([

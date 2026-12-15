@@ -14,6 +14,9 @@ use Modules\Core\Traits\BelongsToCompany;
 use Modules\Employee\Entities\Employee;
 use Modules\Mail\Enums\AccountStatus;
 use Modules\Mail\Enums\AccountType;
+use Modules\Signature\Entities\Signature;
+use Modules\Signature\Entities\Template;
+use Modules\Signature\Support\SignatureSource;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -47,6 +50,8 @@ class Account extends Model
         'email',
         'type',
         'status',
+        'signature_locales',
+        'default_signature_locale',
         'quota_mb',
         'used_mb',
         'external_id',
@@ -60,11 +65,13 @@ class Account extends Model
     protected $attributes = [
         'type' => 1,
         'status' => 1,
+        'default_signature_locale' => 'ar',
     ];
 
     protected $casts = [
         'type' => AccountType::class,
         'status' => AccountStatus::class,
+        'signature_locales' => 'array',
         'quota_mb' => 'integer',
         'used_mb' => 'integer',
         'last_synced_at' => 'datetime',
@@ -131,6 +138,37 @@ class Account extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'employee_id');
+    }
+
+    /**
+     * The finished signatures, one per language (the RenderSignatures job writes them).
+     */
+    public function signatures(): HasMany
+    {
+        return $this->hasMany(Signature::class, 'account_id');
+    }
+
+    /**
+     * The languages this account signs in: the chosen ones the platform speaks, or its default
+     * one while none is chosen.
+     *
+     * @return list<string>
+     */
+    public function signatureLocales(): array
+    {
+        $known = array_keys(config('app.locales'));
+
+        return array_values(array_intersect($known, $this->signature_locales ?? []))
+            ?: (in_array($this->default_signature_locale, $known, true) ? [$this->default_signature_locale] : ['ar']);
+    }
+
+    /**
+     * The template this account's signature is made from: employee → department → domain → company,
+     * the first one that is published. Null when there is none.
+     */
+    public function signatureTemplate(): ?Template
+    {
+        return SignatureSource::of($this)->template();
     }
 
     /**

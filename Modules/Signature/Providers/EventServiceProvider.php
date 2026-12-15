@@ -4,6 +4,7 @@ namespace Modules\Signature\Providers;
 
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 use Modules\Signature\Listeners\DeleteSignaturePhotos;
+use Modules\Signature\Listeners\RefreshSignatures;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class EventServiceProvider extends ServiceProvider
@@ -17,6 +18,15 @@ class EventServiceProvider extends ServiceProvider
         'eloquent.deleting: '.Media::class => [
             DeleteSignaturePhotos::class,
         ],
+    ];
+
+    /**
+     * The subscribers to register.
+     *
+     * @var array<int, string>
+     */
+    protected $subscribe = [
+        RefreshSignatures::class,
     ];
 
     /**

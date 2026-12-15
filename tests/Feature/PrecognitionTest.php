@@ -17,6 +17,7 @@ use Modules\Employee\Entities\Employee;
 use Modules\Employee\Entities\ProfileRequest;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
+use Modules\Signature\Entities\Template;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\Concerns\MakesEmployees;
@@ -352,6 +353,8 @@ class PrecognitionTest extends DatabaseTestCase
         $role = Role::create(['name' => 'Support', 'guard_name' => 'web']);
         $profileRequest = new ProfileRequest(['company_id' => $company->id, 'employee_id' => $employee->id, 'changes' => ['extension' => ['old' => null, 'new' => '100']]]);
         $profileRequest->save();
+        $template = new Template(['company_id' => $company->id, 'name' => 'Main', 'layout' => 'photo-side', 'settings' => []]);
+        $template->save();
 
         return [
             'companies.store' => [$super, 'post', '/ar/admin/companies', 'website', 'mazaya', 'https://mazaya.ps'],
@@ -374,6 +377,8 @@ class PrecognitionTest extends DatabaseTestCase
             'domains.update' => [$super, 'put', "/ar/admin/domains/{$domain->id}", 'dkim_selector', 'a b', 'mail'],
             'accounts.store' => [$admin, 'post', '/ar/admin/accounts', 'local_part', 'a b', 'shadi'],
             'accounts.update' => [$admin, 'put', "/ar/admin/accounts/{$account->id}", 'quota_mb', 0, 500],
+            'templates.store' => [$admin, 'post', '/ar/admin/templates', 'name', '', 'Main'],
+            'templates.update' => [$admin, 'put', "/ar/admin/templates/{$template->id}", 'settings.primary_color', 'red', '#1B2A5E'],
             'me.update' => [$linked, 'put', '/ar/me', 'mobile_phone', 'abc', '0599000000'],
         ];
     }

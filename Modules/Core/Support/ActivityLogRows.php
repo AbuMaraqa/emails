@@ -71,6 +71,8 @@ final class ActivityLogRows
         'two-factor-disabled' => 'Two-factor authentication turned off',
         'recovery-codes-regenerated' => 'Recovery codes replaced',
         'invited' => 'Invited to the employee area',
+        'published' => 'Published',
+        'rolled-back' => 'Older version published again',
     ];
 
     /**

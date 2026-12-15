@@ -8,11 +8,21 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 use Modules\Company\Entities\Company;
+use Modules\Company\Enums\CompanyStatus;
 use Modules\Core\Entities\User;
 use Modules\Core\Support\CurrentCompany;
+use Modules\Employee\Entities\Department;
+use Modules\Employee\Entities\Employee;
+use Modules\Employee\Enums\EmployeeStatus;
+use Modules\Mail\Entities\Domain;
+use Modules\Mail\Enums\AccountStatus;
 use Modules\Signature\Enums\TemplateStatus;
+use Modules\Signature\Support\PendingSignatures;
+use Modules\Signature\Support\SignatureSettings;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -171,5 +181,209 @@ class Template extends Model
     public function isShared(): bool
     {
         return $this->company_id === null;
+    }
+
+    /**
+     * Whether signatures are made from it: published, not archived, not deleted.
+     */
+    public function isLive(): bool
+    {
+        return $this->status === TemplateStatus::PUBLISHED && $this->current_version_id !== null && ! $this->trashed();
+    }
+
+    /**
+     * Whether the draft says something else than what was published last.
+     */
+    public function hasUnpublishedChanges(): bool
+    {
+        $version = $this->currentVersion;
+
+        return $version === null
+            || $version->layout !== $this->layout
+            || SignatureSettings::normalize($version->settings) !== SignatureSettings::normalize($this->settings);
+    }
+
+    /**
+     * Freezes the draft as the next version; the signatures of every account that uses the template
+     * are drawn from it. Brings an archived template back too.
+     */
+    public function publish(User $by): TemplateVersion
+    {
+        return $this->release($by, 'published', 'This signature template was published', fn (Template $template): array => [
+            'layout' => $template->layout,
+            'settings' => $template->settings,
+        ]);
+    }
+
+    /**
+     * Publishes a copy of an older version as a new one: history is never rewritten. The draft goes
+     * back with it, so the page shows what the signatures show.
+     */
+    public function rollback(TemplateVersion $version, User $by): TemplateVersion
+    {
+        if ($version->template_id !== $this->id) {
+            throw new LogicException('This version belongs to another template.');
+        }
+
+        return $this->release($by, 'rolled-back', 'An older version of this signature template was published again', fn (): array => [
+            'layout' => $version->layout,
+            'settings' => $version->settings,
+        ]);
+    }
+
+    /**
+     * Takes the template out of use without losing where it was given: its accounts fall back to the
+     * next template, or have no signature. Publishing it again undoes this.
+     */
+    public function archive(): void
+    {
+        $this->update(['status' => TemplateStatus::ARCHIVED]);
+
+        app(PendingSignatures::class)->add('template', $this->id);
+    }
+
+    /**
+     * One new version, the row locked: two people publishing at once take turns. Audited once, with
+     * the version before and after.
+     *
+     * @param  callable(Template): array{layout: string, settings: array<string, mixed>}  $content
+     */
+    private function release(User $by, string $event, string $description, callable $content): TemplateVersion
+    {
+        $version = DB::transaction(function () use ($by, $event, $description, $content): TemplateVersion {
+            $template = static::withoutCompanyScope()->lockForUpdate()->findOrFail($this->id);
+            $old = $template->currentVersion?->version;
+            ['layout' => $layout, 'settings' => $settings] = $content($template);
+            $settings = SignatureSettings::normalize($settings);
+
+            $version = $template->versions()->create([
+                'version' => (int) $template->versions()->max('version') + 1,
+                'layout' => $layout,
+                'settings' => $settings,
+                'published_at' => now(),
+                'published_by' => $by->id,
+            ]);
+
+            $template->forceFill([
+                'layout' => $layout,
+                'settings' => $settings,
+                'status' => TemplateStatus::PUBLISHED,
+                'current_version_id' => $version->id,
+            ])->saveQuietly();
+
+            activity(class_basename($this))
+                ->performedOn($template)
+                ->causedBy($by)
+                ->event($event)
+                ->withChanges(['old' => ['version' => $old], 'attributes' => ['version' => $version->version]])
+                ->log($description);
+
+            app(PendingSignatures::class)->add('template', $template->id);
+
+            return $version;
+        });
+
+        $this->refresh();
+
+        return $version;
+    }
+
+    /**
+     * Whether it is given to any company, department, domain or employee, published or not.
+     */
+    public function isInUse(): bool
+    {
+        return collect($this->targets())->contains(fn (Builder $query) => $query->where('signature_template_id', $this->id)->exists());
+    }
+
+    /**
+     * Where the template is given inside one company.
+     *
+     * @return array{company: bool, departments: list<int>, domains: list<int>, employees: list<int>}
+     */
+    public function assignments(int $companyId): array
+    {
+        $ids = array_map(fn (Builder $query) => $query->where('signature_template_id', $this->id)->orderBy('id')->pluck('id')->all(), $this->targets($companyId));
+
+        return [...$ids, 'company' => $ids['company'] !== []];
+    }
+
+    /**
+     * Gives the template to exactly these inside one company: the ones left out lose it, everyone
+     * else keeps the template they have. A draft may wait where there is none, and never takes the
+     * place of a published one: those signatures would go until it is published. Each record is
+     * audited with its own change.
+     *
+     * @param  array{company: bool, departments: list<int>, domains: list<int>, employees: list<int>}  $given
+     */
+    public function assignTo(int $companyId, array $given): void
+    {
+        DB::transaction(function () use ($companyId, $given): void {
+            foreach ($this->targets($companyId) as $key => $query) {
+                $ids = $key === 'company' ? ($given['company'] ? [$companyId] : []) : array_map('intval', $given[$key]);
+
+                $records = $query
+                    ->where(fn (Builder $query) => $query->whereIn('id', $ids)->orWhere('signature_template_id', $this->id))
+                    ->with(['signatureTemplate' => fn ($query) => $query->withoutCompanyScope()])
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($records as $record) {
+                    $keep = in_array($record->id, $ids, true);
+
+                    if ($keep && $record->signature_template_id !== $this->id && ! $this->isLive() && $record->signatureTemplate?->isLive()) {
+                        throw ValidationException::withMessages([$key => __('This template is not published yet, and some of the chosen ones already have a published template. Publish it first.')]);
+                    }
+
+                    $record->update(['signature_template_id' => $keep ? $this->id : null]);
+                }
+            }
+        });
+    }
+
+    /**
+     * The mail accounts among these that are signed with this template, taking it as published: the
+     * rules of SignatureSource in one query, to say how many accounts publishing changes.
+     *
+     * @param  Builder  $accounts  a query of mail accounts: the viewer's own, or every company's
+     */
+    public function signedAccounts(Builder $accounts): Builder
+    {
+        $table = $accounts->getModel()->getTable();
+        $live = static::withoutCompanyScope()
+            ->where('status', TemplateStatus::PUBLISHED)
+            ->whereNotNull('current_version_id')
+            ->pluck('id')
+            ->push($this->id)
+            ->implode(',');
+        $level = fn (string $alias) => "IF({$alias}.signature_template_id IN ({$live}), {$alias}.signature_template_id, NULL)";
+
+        return $accounts
+            ->leftJoin(config('employee.table_prefix') . 'employees as e', fn ($join) => $join->on('e.id', '=', "{$table}.employee_id"))
+            ->leftJoin(config('employee.table_prefix') . 'departments as d', fn ($join) => $join->on('d.id', '=', 'e.department_id')->whereNull('d.deleted_at'))
+            ->leftJoin(config('mail.table_prefix') . 'domains as m', fn ($join) => $join->on('m.id', '=', "{$table}.domain_id")->whereNull('m.deleted_at'))
+            ->join(config('company.table_prefix') . 'companies as c', 'c.id', '=', "{$table}.company_id")
+            ->whereNull('c.deleted_at')
+            ->where('c.status', CompanyStatus::ACTIVE->value)
+            ->whereIn("{$table}.status", [AccountStatus::PENDING->value, AccountStatus::ACTIVE->value])
+            ->where(fn (Builder $query) => $query
+                ->whereNull("{$table}.employee_id")
+                ->orWhere(fn (Builder $query) => $query->whereNull('e.deleted_at')->where('e.status', EmployeeStatus::ACTIVE->value)))
+            ->whereRaw("COALESCE({$level('e')}, {$level('d')}, {$level('m')}, {$level('c')}) = ?", [$this->id]);
+    }
+
+    /**
+     * Everything that can have a template, of every company or of one.
+     *
+     * @return array{company: Builder, departments: Builder, domains: Builder, employees: Builder}
+     */
+    private function targets(?int $companyId = null): array
+    {
+        return [
+            'company' => Company::withoutGlobalScope('allowed')->when($companyId !== null, fn (Builder $query) => $query->whereKey($companyId)),
+            'departments' => $companyId === null ? Department::withoutCompanyScope() : Department::forCompany($companyId),
+            'domains' => $companyId === null ? Domain::withoutCompanyScope() : Domain::forCompany($companyId),
+            'employees' => $companyId === null ? Employee::withoutCompanyScope() : Employee::forCompany($companyId),
+        ];
     }
 }

@@ -14,6 +14,7 @@ use Modules\Employee\Entities\ProfileRequest;
 use Modules\Employee\Enums\ProfileRequestStatus;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
+use Modules\Signature\Entities\Template;
 use Spatie\Permission\Models\Permission;
 use Tests\Concerns\MakesCompanies;
 use Tests\DatabaseTestCase;
@@ -27,7 +28,7 @@ class IsolationMatrixTest extends DatabaseTestCase
 {
     use MakesCompanies;
 
-    private const TENANT_PARAMETERS = ['company', 'department', 'employee', 'domain', 'account', 'profileRequest'];
+    private const TENANT_PARAMETERS = ['company', 'department', 'employee', 'domain', 'account', 'profileRequest', 'template'];
 
     public function test_every_route_with_a_record_of_another_company_is_404(): void
     {
@@ -41,7 +42,7 @@ class IsolationMatrixTest extends DatabaseTestCase
 
         $routes = $this->tenantRoutes();
 
-        // Edit, update and destroy of the five entities at least, approve and reject of a request.
+        // Edit, update and destroy of the six entities at least, approve and reject of a request.
         $this->assertGreaterThanOrEqual(17, $routes->count());
         $this->assertEqualsCanonicalizing(self::TENANT_PARAMETERS, $routes->map(fn (RoutingRoute $route) => $route->parameterNames()[1])->unique()->values()->all());
 
@@ -76,7 +77,7 @@ class IsolationMatrixTest extends DatabaseTestCase
         $admin->companies()->attach($own['company']);
 
         $routes = $this->tenantRoutes()->filter(fn (RoutingRoute $route) => Str::endsWith($route->uri(), '/restore'));
-        $this->assertEqualsCanonicalizing(['employee', 'domain', 'account'], $routes->map(fn (RoutingRoute $route) => $route->parameterNames()[1])->values()->all());
+        $this->assertEqualsCanonicalizing(['employee', 'domain', 'account', 'template'], $routes->map(fn (RoutingRoute $route) => $route->parameterNames()[1])->values()->all());
 
         foreach ($routes as $route) {
             $parameter = $route->parameterNames()[1];
@@ -109,7 +110,7 @@ class IsolationMatrixTest extends DatabaseTestCase
         $admin->givePermissionTo(Permission::all());
         $admin->companies()->attach($own['company']);
 
-        foreach (['companies' => 'company', 'departments' => 'department', 'employees' => 'employee', 'domains' => 'domain', 'accounts' => 'account'] as $path => $parameter) {
+        foreach (['companies' => 'company', 'departments' => 'department', 'employees' => 'employee', 'domains' => 'domain', 'accounts' => 'account', 'templates' => 'template'] as $path => $parameter) {
             $status = $this->actingAs($admin)
                 // Only a Super Admin edits a domain: its own page is the one a Company Admin opens.
                 ->get($this->siteUrl("/ar/admin/{$path}/{$own[$parameter]->getKey()}".($path === 'domains' ? '' : '/edit')))
@@ -134,7 +135,7 @@ class IsolationMatrixTest extends DatabaseTestCase
     /**
      * One record of every company-owned entity.
      *
-     * @return array{company: Company, department: Department, employee: Employee, domain: Domain, account: Account, profileRequest: ProfileRequest}
+     * @return array{company: Company, department: Department, employee: Employee, domain: Domain, account: Account, profileRequest: ProfileRequest, template: Template}
      */
     private function recordsOf(Company $company, string $domainName): array
     {
@@ -158,6 +159,9 @@ class IsolationMatrixTest extends DatabaseTestCase
         $profileRequest = new ProfileRequest(['company_id' => $company->id, 'employee_id' => $employee->id, 'changes' => ['extension' => ['old' => null, 'new' => '100']]]);
         $profileRequest->save();
 
-        return compact('company', 'department', 'employee', 'domain', 'account', 'profileRequest');
+        $template = new Template(['company_id' => $company->id, 'name' => 'Template', 'layout' => 'photo-side', 'settings' => []]);
+        $template->save();
+
+        return compact('company', 'department', 'employee', 'domain', 'account', 'profileRequest', 'template');
     }
 }

@@ -8,8 +8,10 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Modules\Signature\Console\RenderSignaturesCommand;
 use Modules\Signature\Entities\Template;
 use Modules\Signature\Policies\TemplatePolicy;
+use Modules\Signature\Support\PendingSignatures;
 use Nwidart\Modules\Traits\PathNamespace;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -36,6 +38,9 @@ class SignatureServiceProvider extends ServiceProvider
         // Mail recipients, by their real address (TrustProxies reads it behind nginx).
         RateLimiter::for('signature-images', fn (Request $request) => Limit::perMinute(600)->by('signature-images|'.$request->ip()));
 
+        // Every change in the designer asks for a new drawing.
+        RateLimiter::for('signature-preview', fn (Request $request) => Limit::perMinute(240)->by('signature-preview|'.$request->user()?->getAuthIdentifier()));
+
         Gate::policy(Template::class, TemplatePolicy::class);
     }
 
@@ -47,6 +52,9 @@ class SignatureServiceProvider extends ServiceProvider
         $this->app->register(EventServiceProvider::class);
         $this->app->register(RouteServiceProvider::class);
         $this->app->register(SidebarServiceProvider::class);
+
+        // One per request (or job): it gathers what the request changed.
+        $this->app->scoped(PendingSignatures::class);
     }
 
     /**
@@ -54,7 +62,9 @@ class SignatureServiceProvider extends ServiceProvider
      */
     protected function registerCommands(): void
     {
-        // $this->commands([]);
+        $this->commands([
+            RenderSignaturesCommand::class,
+        ]);
     }
 
     /**

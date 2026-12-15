@@ -5,6 +5,10 @@ namespace Modules\Signature\Support;
 use Modules\Company\Entities\Company;
 use Modules\Employee\Entities\Employee;
 use Modules\Mail\Entities\Account;
+use Modules\Mail\Entities\Domain;
+use Modules\Mail\Enums\AccountStatus;
+use Modules\Signature\Entities\Template;
+use Modules\Signature\Enums\TemplateStatus;
 
 /**
  * A mail account with the records its signature comes from, read once and whoever is signed in: a
@@ -19,6 +23,8 @@ final class SignatureSource
     /** Null when the account has no employee, or a deleted one. */
     public readonly ?Employee $employee;
 
+    public readonly ?Domain $domain;
+
     private function __construct(public readonly Account $account)
     {
         $this->company = Company::withoutGlobalScope('allowed')->with(['translations', 'media'])->find($account->company_id);
@@ -26,10 +32,53 @@ final class SignatureSource
         $this->employee = $account->employee_id === null ? null : Employee::forCompany($account->company_id)
             ->with(['translations', 'socialLinks', 'media', 'department' => fn ($query) => $query->forCompany($account->company_id)->with('translations')])
             ->find($account->employee_id);
+
+        $this->domain = Domain::forCompany($account->company_id)->find($account->domain_id);
     }
 
     public static function of(Account $account): self
     {
         return new self($account);
+    }
+
+    /**
+     * Whether the account may write in the company's name at all: the company is active, the
+     * mailbox is neither suspended nor deleted, and its employee, if it has one, still works there.
+     */
+    public function isAllowed(): bool
+    {
+        return ! $this->account->trashed()
+            && in_array($this->account->status, [AccountStatus::PENDING, AccountStatus::ACTIVE], true)
+            && $this->company?->isActive() === true
+            && ($this->account->employee_id === null || $this->employee?->isActive() === true);
+    }
+
+    /**
+     * The most specific published template: the employee's, their department's, the domain's, the
+     * company's. One that is not published (yet, or any more) gives way to the next. Only the
+     * company's own and the shared ones are looked for, whatever the rows say.
+     */
+    public function template(): ?Template
+    {
+        $ids = array_values(array_filter([
+            $this->employee?->signature_template_id,
+            $this->employee?->department?->signature_template_id,
+            $this->domain?->signature_template_id,
+            $this->company?->signature_template_id,
+        ]));
+
+        if ($ids === []) {
+            return null;
+        }
+
+        $templates = Template::forCompany($this->account->company_id)
+            ->with('currentVersion')
+            ->whereKey($ids)
+            ->where('status', TemplateStatus::PUBLISHED)
+            ->whereNotNull('current_version_id')
+            ->get()
+            ->keyBy('id');
+
+        return collect($ids)->map(fn (int $id) => $templates->get($id))->first(fn (?Template $template) => $template !== null);
     }
 }
