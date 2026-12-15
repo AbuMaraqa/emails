@@ -25,5 +25,14 @@ class ResetUserPassword implements ResetsUserPasswords
         $user->forceFill([
             'password' => Hash::make($input['password']),
         ])->save();
+
+        // Whoever knew the old password is signed out everywhere; the reset is audited without values.
+        $user->endSessions();
+
+        activity(class_basename($user))
+            ->performedOn($user)
+            ->causedBy($user)
+            ->event('password-reset-by-link')
+            ->log('The password of this account was reset from an e-mailed link');
     }
 }

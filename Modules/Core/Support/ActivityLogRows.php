@@ -37,6 +37,7 @@ final class ActivityLogRows
         'deleted' => 'Deleted',
         'password-reset' => 'Password reset by an admin',
         'password-changed' => 'Password changed by its owner',
+        'password-reset-by-link' => 'Password reset from an e-mailed link',
     ];
 
     /**

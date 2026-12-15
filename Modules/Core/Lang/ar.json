@@ -128,5 +128,6 @@
     "Updated": "تعديل",
     "Deleted": "حذف",
     "Password reset by an admin": "أعاد مدير تعيين كلمة المرور",
-    "Password changed by its owner": "غيّر صاحب الحساب كلمة المرور"
+    "Password changed by its owner": "غيّر صاحب الحساب كلمة المرور",
+    "Password reset from an e-mailed link": "أُعيد تعيين كلمة المرور من رابط البريد"
 }

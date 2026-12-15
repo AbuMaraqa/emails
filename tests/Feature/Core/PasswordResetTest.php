@@ -3,8 +3,10 @@
 namespace Tests\Feature\Core;
 
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Entities\User;
 use Tests\DatabaseTestCase;
@@ -42,5 +44,40 @@ class PasswordResetTest extends DatabaseTestCase
         });
 
         $this->assertTrue(Hash::check('New-password-2026', $user->fresh()->password));
+    }
+
+    /**
+     * Whoever knew the old password is signed out everywhere, and the reset is audited without
+     * any value.
+     */
+    public function test_reset_by_link_ends_sessions_and_is_audited(): void
+    {
+        $user = User::factory()->create(['remember_token' => 'old-remember-token']);
+        DB::table('sessions')->insert([
+            'id' => 'stolen-session',
+            'user_id' => $user->id,
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Test',
+            'payload' => base64_encode(serialize([])),
+            'last_activity' => now()->getTimestamp(),
+        ]);
+
+        $this->post($this->siteUrl('/reset-password'), [
+            'token' => Password::createToken($user),
+            'email' => $user->email,
+            'password' => 'New-password-2026',
+            'password_confirmation' => 'New-password-2026',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertTrue(Hash::check('New-password-2026', $user->fresh()->password));
+        $this->assertDatabaseMissing('sessions', ['user_id' => $user->id]);
+        $this->assertNotSame('old-remember-token', $user->fresh()->remember_token);
+        $this->assertDatabaseHas('activity_log', ['subject_id' => $user->id, 'event' => 'password-reset-by-link']);
+
+        $rows = DB::table('activity_log')->where('subject_id', $user->id)->get();
+        $logged = $rows->map(fn ($row) => $row->attribute_changes.' '.$row->properties)->implode("\n");
+        $this->assertStringNotContainsString('password', $logged);
+        $this->assertStringNotContainsString('remember_token', $logged);
+        $this->assertStringNotContainsString('New-password', $rows->map(fn ($row) => json_encode($row))->implode("\n"));
     }
 }
