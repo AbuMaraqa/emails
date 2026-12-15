@@ -150,8 +150,9 @@ return [
         // Features::registration(), // off: accounts are created by admins or by invitation
         Features::resetPasswords(),
         // Features::emailVerification(),
-        Features::updateProfileInformation(),
-        Features::updatePasswords(),
+        // off: the profile page (profile.update, profile.password) changes these, and ends the other sessions
+        // Features::updateProfileInformation(),
+        // Features::updatePasswords(),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,

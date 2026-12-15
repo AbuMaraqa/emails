@@ -4,13 +4,29 @@ use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\Admin\DashboardController;
+use Modules\Core\Http\Controllers\Admin\ProfileController;
 use Modules\Core\Http\Controllers\Admin\RoleController;
+use Modules\Core\Http\Controllers\Admin\TwoFactorController;
 use Modules\Core\Http\Controllers\Admin\UserController;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
     Route::prefix('admin')->middleware('staff')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        // Every staff user owns a profile: no permission beyond being signed-in staff.
+        Route::prefix('profile')->name('profile.')->controller(ProfileController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::put('/', 'update')->name('update');
+            Route::put('/password', 'password')->name('password');
+        });
+
+        Route::prefix('profile/two-factor')->name('profile.two-factor.')->controller(TwoFactorController::class)->middleware('throttle:10,1')->group(function () {
+            Route::post('/', 'enable')->name('enable');
+            Route::post('/confirm', 'confirm')->name('confirm');
+            Route::delete('/', 'disable')->name('disable');
+            Route::post('/recovery-codes', 'recoveryCodes')->name('recovery-codes');
+        });
 
         Route::prefix('roles')->name('roles.')->controller(RoleController::class)->group(function () {
             Route::get('/', 'index')->name('index')->can('Roles And Permissions View List');

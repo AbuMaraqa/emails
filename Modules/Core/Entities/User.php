@@ -5,12 +5,14 @@ namespace Modules\Core\Entities;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
+use Modules\Core\Services\ImageService;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\MediaLibrary\HasMedia;
@@ -124,6 +126,37 @@ class User extends Authenticatable implements HasMedia
             ->causedBy(auth()->user())
             ->event('password-reset')
             ->log('The password of this account was changed by an admin');
+    }
+
+    /**
+     * A new password chosen by the user. Their other sessions and "remember me" end with it; the
+     * session they changed it from stays open.
+     */
+    public function changePassword(#[\SensitiveParameter] string $password, string $currentSessionId): void
+    {
+        DB::transaction(function () use ($password, $currentSessionId): void {
+            $this->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->saveQuietly();
+            DB::table((string) config('session.table', 'sessions'))->where('user_id', $this->id)->where('id', '!=', $currentSessionId)->delete();
+        });
+
+        activity(class_basename($this))
+            ->performedOn($this)
+            ->causedBy($this)
+            ->event('password-changed')
+            ->log('The password of this account was changed by its owner');
+    }
+
+    /**
+     * The avatar, decoded and encoded again by ImageService: a WebP of at most 512px with none of
+     * the upload's metadata. Replaces the previous one.
+     */
+    public function addAvatar(UploadedFile $file): void
+    {
+        $path = ImageService::reencode($file->getRealPath(), 'webp', 512);
+
+        $this->addMedia($path)
+            ->usingFileName(Str::random(20).'.webp')
+            ->toMediaCollection('avatar');
     }
 
     public function registerMediaCollections(): void
