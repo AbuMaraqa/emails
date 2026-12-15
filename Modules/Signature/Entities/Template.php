@@ -198,9 +198,17 @@ class Template extends Model
     {
         $version = $this->currentVersion;
 
-        return $version === null
-            || $version->layout !== $this->layout
-            || SignatureSettings::normalize($version->settings) !== SignatureSettings::normalize($this->settings);
+        return $version === null || ! $this->draftIs($version->layout, $version->settings);
+    }
+
+    /**
+     * Whether the draft is exactly this layout with these settings.
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    public function draftIs(string $layout, array $settings): bool
+    {
+        return $layout === $this->layout && SignatureSettings::normalize($settings) === SignatureSettings::normalize($this->settings);
     }
 
     /**

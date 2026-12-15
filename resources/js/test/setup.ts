@@ -26,6 +26,7 @@ export const page = {
 export const router = {
     get: vi.fn(),
     post: vi.fn(),
+    put: vi.fn(),
     visit: vi.fn(),
     reload: vi.fn(),
     on: vi.fn(() => () => undefined),

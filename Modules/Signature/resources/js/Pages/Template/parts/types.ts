@@ -80,6 +80,14 @@ export interface TemplateVersionRow {
     published_by: string | null;
 }
 
+/** The company a template is shown and given in, with the colours it has by itself. */
+export interface TemplateCompany {
+    id: number;
+    name: string;
+    primary_color: string;
+    secondary_color: string;
+}
+
 /** Body of PUT templates.assign: every list whole, with the page's `company_id`. */
 export interface TemplateAssignments {
     company: boolean;

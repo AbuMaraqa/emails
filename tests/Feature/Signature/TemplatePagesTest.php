@@ -4,6 +4,7 @@ namespace Tests\Feature\Signature;
 
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Support\CurrentCompany;
@@ -12,6 +13,7 @@ use Modules\Signature\Entities\Template;
 use Modules\Signature\Enums\TemplateStatus;
 use Modules\Signature\Support\SignatureSettings;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Permission\Models\Role;
 use Tests\Concerns\MakesSignatures;
 use Tests\DatabaseTestCase;
 
@@ -274,6 +276,95 @@ class TemplatePagesTest extends DatabaseTestCase
             ->postJson($this->siteUrl('/ar/admin/templates/preview'), ['locale' => 'ar', 'layout' => 'logo-side'])->assertOk();
     }
 
+    /**
+     * One click publishes what the preview shows: the screen goes with the request, it is saved as
+     * the draft and published in one step, or nothing is.
+     */
+    public function test_publish_takes_what_is_on_the_screen(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $template = $this->makeTemplate($company);
+        $company->update(['signature_template_id' => $template->id]);
+        $this->makeAccount($this->makeDomain($company, 'mazayaco.ps'), 'info');
+        $admin = $this->companyAdmin($company);
+        $url = $this->siteUrl("/ar/admin/templates/{$template->id}/publish");
+
+        // A wrong value: not saved, not published.
+        $this->actingAs($admin)->post($url, $this->form(['settings' => ['primary_color' => 'red']]))->assertSessionHasErrors('settings.primary_color');
+        $this->assertSame([TemplateStatus::DRAFT, 'Template'], [$template->fresh()->status, $template->fresh()->name]);
+
+        $this->actingAs($admin)->post($url, $this->form(['layout' => 'logo-side']))->assertSessionHasNoErrors()->assertSessionHas('success');
+        $published = $template->fresh();
+        $this->assertSame(['Main', 'logo-side', 'logo-side'], [$published->name, $published->layout, $published->currentVersion->layout]);
+        $this->assertFalse($published->hasUnpublishedChanges());
+        $this->assertStringContainsString('#AABBCC', Signature::sole()->html);
+
+        // Someone who may publish but not change: only what they were shown, and only while it is still so.
+        $publisher = $this->staffWith($company, 'Signature Template View', 'Signature Template Publish');
+        $seen = $this->form(['layout' => 'logo-side', 'name' => 'Another name']);
+        $template->fresh()->update(['layout' => 'compact']);
+
+        $this->actingAs($publisher)->post($url, $seen)->assertSessionHas('error');
+        $this->assertSame(1, $template->fresh()->currentVersion->version);
+        $this->actingAs($publisher)->post($url, [...$seen, 'layout' => 'compact'])->assertSessionHas('success');
+        $this->assertSame([2, 'compact', 'Main'], [$template->fresh()->currentVersion->version, $template->fresh()->currentVersion->layout, $template->fresh()->name]);
+    }
+
+    /**
+     * What a company gets from a shared template is its published version: that is what it is shown
+     * and what it copies, not the Super Admin's draft.
+     */
+    public function test_who_only_uses_a_template_sees_what_is_published(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $shared = $this->makeTemplate(null, 'Shared', ['layout' => 'compact']);
+        $shared->publish($this->superAdmin());
+        $shared->update(['layout' => 'logo-side', 'settings' => ['primary_color' => '#FF0000']]);
+        $admin = $this->companyAdmin($company);
+        $url = $this->siteUrl("/ar/admin/templates/{$shared->id}");
+
+        $this->actingAs($admin)->get("{$url}/edit")->assertInertia(fn (Assert $page) => $page
+            ->where('template.layout', 'compact')
+            ->where('template.settings.primary_color', null)
+            ->where('template.has_unpublished_changes', false)
+            ->where('company.primary_color', '#1B2A5E'));
+        $this->actingAs($admin)->post("{$url}/duplicate", ['company_id' => $company->id])->assertSessionHasNoErrors();
+        $this->assertSame('compact', Template::withoutCompanyScope()->latest('id')->first()->layout);
+
+        $this->actingAs($this->superAdmin())->withSession([CurrentCompany::SESSION_KEY => null])->get("{$url}/edit")
+            ->assertInertia(fn (Assert $page) => $page->where('template.layout', 'logo-side')->where('template.has_unpublished_changes', true));
+    }
+
+    /**
+     * The company's page says where its signature stands, whatever company the admin works in.
+     */
+    public function test_company_page_leads_to_its_signature(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $other = $this->makeCompany('Other');
+        $this->makeAccount($this->makeDomain($company, 'mazayaco.ps'), 'info');
+        $super = $this->superAdmin();
+        $signature = fn (array $expected) => $this->actingAs($super)
+            ->withSession([CurrentCompany::SESSION_KEY => $other->id])
+            ->get($this->siteUrl("/ar/admin/companies/{$company->id}/edit"))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('signature', $expected));
+
+        $signature(['template_id' => null, 'is_published' => false, 'accounts_count' => 0]);
+
+        $template = $this->makeTemplate($company);
+        $company->update(['signature_template_id' => $template->id]);
+        $signature(['template_id' => $template->id, 'is_published' => false, 'accounts_count' => 0]);
+
+        $template->publish($super);
+        $signature(['template_id' => $template->id, 'is_published' => true, 'accounts_count' => 1]);
+
+        // Nothing about signatures for someone who has no business with them.
+        $this->actingAs($this->staffWith($company, 'Company Update'))->get($this->siteUrl("/ar/admin/companies/{$company->id}/edit"))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('signature', null));
+    }
+
     public function test_deleted_template_is_listed_on_request_and_restored(): void
     {
         $company = $this->makeCompany('Mazaya');
@@ -285,6 +376,18 @@ class TemplatePagesTest extends DatabaseTestCase
             ->assertInertia(fn (Assert $page) => $page->where('table.data.0.id', $template->id)->where('table.data.0.can_restore', true)->where('table.data.0.can_update', false));
         $this->actingAs($admin)->put($this->siteUrl("/ar/admin/templates/{$template->id}/restore"))->assertSessionHas('success');
         $this->assertNotSoftDeleted($template);
+    }
+
+    /**
+     * Someone of the company's staff who holds these permissions and no others.
+     */
+    private function staffWith(Company $company, string ...$permissions): User
+    {
+        $user = User::factory()->create();
+        $user->assignRole(Role::create(['name' => implode(', ', $permissions), 'guard_name' => 'web'])->givePermissionTo($permissions));
+        $user->companies()->attach($company->id);
+
+        return $user;
     }
 
     /**

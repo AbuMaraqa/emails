@@ -11,6 +11,7 @@ import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
 import { useAppForm } from '@/lib/useAppForm';
 
+import CompanySignatureCard, { type CompanySignature } from './parts/CompanySignatureCard.vue';
 import CompanyFields, { type CompanyForm, type CompanyTranslation, type LocaleInfo } from './CompanyFields.vue';
 
 defineOptions({ layout: AdminLayout });
@@ -30,6 +31,8 @@ const props = defineProps<{
     favicon: ExistingImage[];
     locales: LocaleInfo[];
     imageLimits: FileLimits;
+    /** Null for someone who has nothing to do with signatures. */
+    signature: CompanySignature | null;
 }>();
 
 const form = useAppForm<CompanyForm & { _method: 'put' }>('post', route('companies.update', props.company.id), {
@@ -61,6 +64,7 @@ function submit(): void {
 
 <template>
     <PageHeader :title="t('Edit Company')" :parents="[{ title: t('Companies List'), href: route('companies.index') }]" />
+    <CompanySignatureCard v-if="signature" class="mb-6" :company-id="company.id" :signature="signature" :has-logo="logo.length > 0" />
     <AppForm :form="form" @submit="submit">
         <CompanyFields v-model:removed-logo="removedLogo" v-model:removed-favicon="removedFavicon" :form="form" :locales="locales" :logo="logo" :favicon="favicon" :image-limits="imageLimits" />
         <FormActions :processing="form.processing" :cancel-href="route('companies.index')" :submit-label="t('Update')" />

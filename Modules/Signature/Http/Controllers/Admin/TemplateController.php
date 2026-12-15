@@ -13,6 +13,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Company\Entities\Company;
+use Modules\Core\Entities\User;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\CurrentCompany;
@@ -25,6 +26,7 @@ use Modules\Signature\Entities\TemplateVersion;
 use Modules\Signature\Enums\TemplateStatus;
 use Modules\Signature\Http\Requests\Admin\TemplateAssignRequest;
 use Modules\Signature\Http\Requests\Admin\TemplatePreviewRequest;
+use Modules\Signature\Http\Requests\Admin\TemplatePublishRequest;
 use Modules\Signature\Http\Requests\Admin\TemplateRequest;
 use Modules\Signature\Services\SignatureRenderer;
 use Modules\Signature\Support\SignatureData;
@@ -138,13 +140,16 @@ class TemplateController extends Controller
         $user = $request->user();
         $company = $template->isShared() ? app(CurrentCompany::class)->company() : $template->company;
         $canPublish = $user->can('Signature Template Publish') && $user->can('publish', $template);
+        $content = $this->contentFor($user, $template);
 
         return Inertia::render('Signature/Template/Edit', [
             ...$this->formOptions(),
             'template' => [
                 ...$this->row($template),
                 'company_id' => $template->company_id,
-                'settings' => SignatureSettings::normalize($template->settings),
+                'layout' => $content['layout'],
+                'settings' => SignatureSettings::normalize($content['settings']),
+                'has_unpublished_changes' => $template->draftIs($content['layout'], $content['settings']) && $template->hasUnpublishedChanges(),
                 // Said to who may delete it: then it is archived instead.
                 'is_in_use' => $user->can('delete', $template) && $template->isInUse(),
             ],
@@ -168,7 +173,12 @@ class TemplateController extends Controller
             // Who publishes is told of every account it changes, anyone else of their own.
             'affectedAccounts' => $template->signedAccounts($canPublish ? Account::withoutCompanyScope() : Account::query())->count(),
             // The company it is shown and given in; none for a shared one in "All companies".
-            'company' => $company === null ? null : ['id' => $company->id, 'name' => (string) $company->name],
+            'company' => $company === null ? null : [
+                'id' => $company->id,
+                'name' => (string) $company->name,
+                'primary_color' => $company->primary_color,
+                'secondary_color' => $company->secondary_color,
+            ],
             'assignments' => $company === null ? null : $template->assignments($company->id),
             'departmentOptions' => $company === null ? [] : $this->options(Department::forCompany($company->id)->with('translations')->orderBy('sort_order'), fn (Department $department) => (string) $department->name),
             'domainOptions' => $company === null ? [] : $this->options(Domain::forCompany($company->id)->orderBy('name'), fn (Domain $domain) => $domain->name),
@@ -205,8 +215,7 @@ class TemplateController extends Controller
         $copy = Template::create([
             'company_id' => $companyId,
             'name' => __(':name (copy)', ['name' => Str::limit($template->name, 235, '')]),
-            'layout' => $template->layout,
-            'settings' => $template->settings,
+            ...$this->contentFor($request->user(), $template),
             'is_locked' => $template->is_locked,
             'created_by' => $request->user()->id,
         ]);
@@ -214,11 +223,30 @@ class TemplateController extends Controller
         return to_route('templates.edit', $copy)->with('success', __('This is a copy. Change it, then publish it.'));
     }
 
-    public function publish(Request $request, Template $template): RedirectResponse
+    /**
+     * What the designer shows is saved and published in one step. Someone who may publish but not
+     * change it publishes the draft they were shown, or is told that it changed since.
+     */
+    public function publish(TemplatePublishRequest $request, Template $template): RedirectResponse
     {
-        $this->authorize('publish', $template);
+        $data = $request->validated();
+        $user = $request->user();
 
-        $version = $template->publish($request->user());
+        $version = DB::transaction(function () use ($data, $user, $template): ?TemplateVersion {
+            $template = Template::query()->lockForUpdate()->findOrFail($template->id);
+
+            if ($data !== [] && $user->can('Signature Template Update') && $user->can('update', $template)) {
+                $template->update($this->attributes($data));
+            } elseif ($data !== [] && ! $template->draftIs($data['layout'], $data['settings'])) {
+                return null;
+            }
+
+            return $template->publish($user);
+        });
+
+        if ($version === null) {
+            return back()->with('error', __('This signature changed since you opened the page. Reload the page, then publish it.'));
+        }
 
         return back()->with('success', __('Version :version published.', ['version' => $version->version]));
     }
@@ -304,6 +332,21 @@ class TemplateController extends Controller
         $template->restore();
 
         return back()->with('success', __('Template restored.'));
+    }
+
+    /**
+     * What someone is shown of a template: the draft when they work on it, and what signatures are
+     * made of when they only use it.
+     *
+     * @return array{layout: string, settings: array<string, mixed>}
+     */
+    private function contentFor(User $user, Template $template): array
+    {
+        $works = ($user->can('Signature Template Update') && $user->can('update', $template))
+            || ($user->can('Signature Template Publish') && $user->can('publish', $template));
+        $source = $works ? $template : ($template->currentVersion ?? $template);
+
+        return ['layout' => $source->layout, 'settings' => $source->settings];
     }
 
     /**

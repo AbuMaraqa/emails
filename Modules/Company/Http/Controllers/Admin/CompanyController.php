@@ -16,6 +16,7 @@ use Modules\Company\Http\Requests\Admin\CompanyRequest;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\UploadLimits;
+use Modules\Mail\Entities\Account;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class CompanyController extends Controller
@@ -87,7 +88,7 @@ class CompanyController extends Controller
         return to_route('companies.index')->with('success', __('Company saved successfully.'));
     }
 
-    public function edit(Company $company): Response
+    public function edit(Request $request, Company $company): Response
     {
         $this->authorize('update', $company);
 
@@ -113,6 +114,7 @@ class CompanyController extends Controller
             ],
             'logo' => $this->image($company->getFirstMedia('logo')),
             'favicon' => $this->image($company->getFirstMedia('favicon')),
+            'signature' => $request->user()->can('Signature Template View List') ? $this->signature($company) : null,
             'locales' => $this->locales(),
             'imageLimits' => UploadLimits::from(CompanyRequest::IMAGE_RULES),
         ]);
@@ -165,6 +167,22 @@ class CompanyController extends Controller
         $company->delete();
 
         return back()->with('success', __('Company deleted successfully.'));
+    }
+
+    /**
+     * Where the company's signature stands, whatever company the admin is working in.
+     *
+     * @return array{template_id: ?int, is_published: bool, accounts_count: int}
+     */
+    private function signature(Company $company): array
+    {
+        $template = $company->signatureTemplate()->withoutCompanyScope()->first();
+
+        return [
+            'template_id' => $template?->id,
+            'is_published' => $template?->isLive() ?? false,
+            'accounts_count' => Account::withoutCompanyScope()->where('company_id', $company->id)->whereHas('signatures')->count(),
+        ];
     }
 
     /**
