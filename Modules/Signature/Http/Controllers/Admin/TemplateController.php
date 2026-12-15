@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Company\Entities\Company;
@@ -151,6 +152,8 @@ class TemplateController extends Controller
             'template' => [
                 ...$this->row($user, $template),
                 'company_id' => $template->company_id,
+                // Sent back on save and publish: an old page never overwrites newer work.
+                'revision' => $template->revision(),
                 'settings' => SignatureSettings::normalize($this->contentFor($user, $template)['settings']),
                 // Said to who may delete it: then it is archived instead.
                 'is_in_use' => $user->can('delete', $template) && $template->isInUse(),
@@ -195,7 +198,7 @@ class TemplateController extends Controller
     {
         $this->authorize('update', $template);
 
-        $template->update($this->attributes($request->validated()));
+        DB::transaction(fn () => $this->seen($template, $request->validated('revision'))->update($this->attributes($request->validated())));
 
         return back()->with('success', __('Draft saved. Signatures change when you publish it.'));
     }
@@ -227,28 +230,22 @@ class TemplateController extends Controller
 
     /**
      * What the designer shows is saved and published in one step. Someone who may publish but not
-     * change it publishes the draft they were shown, or is told that it changed since.
+     * change it publishes the draft they were shown.
      */
     public function publish(TemplatePublishRequest $request, Template $template): RedirectResponse
     {
         $data = $request->validated();
         $user = $request->user();
 
-        $version = DB::transaction(function () use ($data, $user, $template): ?TemplateVersion {
-            $template = Template::query()->lockForUpdate()->findOrFail($template->id);
+        $version = DB::transaction(function () use ($data, $user, $template): TemplateVersion {
+            $template = $this->seen($template, $data['revision']);
 
-            if ($data !== [] && $user->can('Signature Template Update') && $user->can('update', $template)) {
+            if (isset($data['settings']) && $user->can('Signature Template Update') && $user->can('update', $template)) {
                 $template->update($this->attributes($data));
-            } elseif ($data !== [] && ! $template->draftIs($data['layout'], $data['settings'])) {
-                return null;
             }
 
             return $template->publish($user);
         });
-
-        if ($version === null) {
-            return back()->with('error', __('This signature changed since you opened the page. Reload the page, then publish it.'));
-        }
 
         return back()->with('success', __('Version :version published.', ['version' => $version->version]));
     }
@@ -335,6 +332,21 @@ class TemplateController extends Controller
         $template->restore();
 
         return back()->with('success', __('Template restored.'));
+    }
+
+    /**
+     * The template as it is now, its row locked, once the page was opened with exactly that: what
+     * someone else did meanwhile is never overwritten unseen. Inside a transaction.
+     */
+    private function seen(Template $template, string $revision): Template
+    {
+        $template = Template::query()->lockForUpdate()->findOrFail($template->id);
+
+        if ($template->revision() !== $revision) {
+            throw ValidationException::withMessages(['revision' => __('This signature changed since you opened the page, so nothing was saved. See the newer one first.')]);
+        }
+
+        return $template;
     }
 
     /**

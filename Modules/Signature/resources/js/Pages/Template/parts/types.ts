@@ -68,6 +68,8 @@ export interface TemplateRow {
 export interface TemplateDetails extends TemplateRow {
     company_id: number | null;
     settings: TemplateSettings;
+    /** What the template was when the page was opened: sent back on save and publish. */
+    revision: string;
     is_in_use: boolean;
 }
 

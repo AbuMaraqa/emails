@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 
 import AppForm from '@/Components/form/AppForm.vue';
 import FormActions from '@/Components/form/FormActions.vue';
@@ -11,6 +11,7 @@ import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
 import { t } from '@/lib/i18n';
+import { CircleAlert } from '@/lib/icons';
 import { openedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
 import { useAppForm } from '@/lib/useAppForm';
@@ -50,13 +51,31 @@ const saved = (): TemplateForm => ({
 });
 const form = useAppForm<TemplateForm>('put', route('templates.update', props.template.id), saved());
 
+/** What the template was when its form was filled: the server saves over nothing newer. */
+const revision = ref(props.template.revision);
+form.transform((data) => ({ ...data, revision: revision.value }));
+
+/** The page heard of a newer one (a refused save brings it): the screen stays as it is until asked. */
+const isStale = computed(() => props.template.revision !== revision.value);
+
 /** The form as the server has it now: after a save, and after going back to an earlier version. */
-function showSaved(): void {
+async function showSaved(): Promise<void> {
+    await nextTick();
+    revision.value = props.template.revision;
     form.defaults(saved());
     form.reset();
+    form.clearErrors();
 }
 
-const isPublished = computed(() => props.template.status === PUBLISHED && !props.template.has_unpublished_changes && !form.isDirty);
+async function showNewer(): Promise<void> {
+    const lost = form.isDirty ? t('You lose the changes you have not saved.') : undefined;
+
+    if (!lost || (await confirm({ title: t('Show the newer signature?'), description: lost, confirmLabel: t('Show the newer one') }))) {
+        router.reload({ onSuccess: showSaved });
+    }
+}
+
+const isPublished = computed(() => props.template.status === PUBLISHED && !props.template.has_unpublished_changes && !form.isDirty && !isStale.value);
 /** Someone is meant to use it, with or without a mail account yet. */
 const isGiven = computed(() => {
     const given = props.assignments;
@@ -66,7 +85,7 @@ const isGiven = computed(() => {
 /** The preview shows what is on the screen: until then nothing is published. */
 const isShown = ref(false);
 
-const canPublish = computed(() => !isPublished.value && isShown.value && !form.processing);
+const canPublish = computed(() => !isPublished.value && !isStale.value && isShown.value && !form.processing);
 
 const preview = computed(() => ({
     templateId: props.template.id,
@@ -101,6 +120,12 @@ function duplicate(): void {
             <Button v-if="!can.update && can.duplicate && company" @click="duplicate">{{ t('Make a copy for :company', { company: company.name }) }}</Button>
         </template>
     </PageHeader>
+
+    <div v-if="isStale" role="alert" class="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-sm text-warning-800 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-300">
+        <CircleAlert class="size-4.5 shrink-0" />
+        <span class="min-w-52 flex-1">{{ t('Someone changed this signature after you opened the page. What is on your screen is still here, but it cannot be saved over the newer one.') }}</span>
+        <Button size="sm" @click="showNewer">{{ t('Show the newer one') }}</Button>
+    </div>
 
     <PublishedCard v-if="isPublished && company" class="mb-6" :company-id="company.id" :accounts="affectedAccounts" :is-given="isGiven" />
     <p v-if="!can.update" class="mb-6 rounded-xl border border-line bg-card px-4 py-3 text-sm text-muted">{{ t('You can use this signature as it is, or make a copy of it and change the copy.') }}</p>

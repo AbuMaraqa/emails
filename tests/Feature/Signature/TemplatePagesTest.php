@@ -138,7 +138,7 @@ class TemplatePagesTest extends DatabaseTestCase
                 ->has('versions', 0));
 
         $this->actingAs($admin)
-            ->put($this->siteUrl("/ar/admin/templates/{$template->id}"), $this->form(['name' => 'Second', 'layout' => 'compact']))
+            ->put($this->siteUrl("/ar/admin/templates/{$template->id}"), $this->form(['name' => 'Second', 'layout' => 'compact', 'revision' => $template->fresh()->revision()]))
             ->assertSessionHasNoErrors();
         $this->assertSame(['Second', 'compact', TemplateStatus::DRAFT], [$template->fresh()->name, $template->fresh()->layout, $template->fresh()->status]);
 
@@ -211,12 +211,12 @@ class TemplatePagesTest extends DatabaseTestCase
         // Before publishing the page says how many accounts will change.
         $this->actingAs($admin)->get("{$url}/edit")->assertInertia(fn (Assert $page) => $page->where('affectedAccounts', 1));
 
-        $this->actingAs($admin)->post("{$url}/publish")->assertSessionHas('success');
+        $this->actingAs($admin)->post("{$url}/publish", ['revision' => $template->fresh()->revision()])->assertSessionHas('success');
         $this->assertSame(1, Signature::count());
         $first = $template->fresh()->current_version_id;
 
-        $this->actingAs($admin)->put($url, $this->form(['layout' => 'logo-side']))->assertSessionHasNoErrors();
-        $this->actingAs($admin)->post("{$url}/publish")->assertSessionHas('success');
+        $this->actingAs($admin)->put($url, $this->form(['layout' => 'logo-side', 'revision' => $template->fresh()->revision()]))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post("{$url}/publish", ['revision' => $template->fresh()->revision()])->assertSessionHas('success');
         $this->actingAs($admin)->post("{$url}/rollback", ['version_id' => $first])->assertSessionHas('success');
 
         $this->actingAs($admin)->get("{$url}/edit")->assertInertia(fn (Assert $page) => $page
@@ -322,10 +322,10 @@ class TemplatePagesTest extends DatabaseTestCase
         $url = $this->siteUrl("/ar/admin/templates/{$template->id}/publish");
 
         // A wrong value: not saved, not published.
-        $this->actingAs($admin)->post($url, $this->form(['settings' => ['primary_color' => 'red']]))->assertSessionHasErrors('settings.primary_color');
+        $this->actingAs($admin)->post($url, $this->form(['settings' => ['primary_color' => 'red'], 'revision' => $template->fresh()->revision()]))->assertSessionHasErrors('settings.primary_color');
         $this->assertSame([TemplateStatus::DRAFT, 'Template'], [$template->fresh()->status, $template->fresh()->name]);
 
-        $this->actingAs($admin)->post($url, $this->form(['layout' => 'logo-side']))->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->actingAs($admin)->post($url, $this->form(['layout' => 'logo-side', 'revision' => $template->fresh()->revision()]))->assertSessionHasNoErrors()->assertSessionHas('success');
         $published = $template->fresh();
         $this->assertSame(['Main', 'logo-side', 'logo-side'], [$published->name, $published->layout, $published->currentVersion->layout]);
         $this->assertFalse($published->hasUnpublishedChanges());
@@ -333,13 +333,53 @@ class TemplatePagesTest extends DatabaseTestCase
 
         // Someone who may publish but not change: only what they were shown, and only while it is still so.
         $publisher = $this->staffWith($company, 'Signature Template View', 'Signature Template Publish');
-        $seen = $this->form(['layout' => 'logo-side', 'name' => 'Another name']);
+        $seen = $this->form(['layout' => 'logo-side', 'name' => 'Another name', 'revision' => $template->fresh()->revision()]);
         $template->fresh()->update(['layout' => 'compact']);
 
-        $this->actingAs($publisher)->post($url, $seen)->assertSessionHas('error');
+        $this->actingAs($publisher)->post($url, $seen)->assertSessionHasErrors('revision');
         $this->assertSame(1, $template->fresh()->currentVersion->version);
-        $this->actingAs($publisher)->post($url, [...$seen, 'layout' => 'compact'])->assertSessionHas('success');
+        $this->actingAs($publisher)->post($url, [...$seen, 'layout' => 'compact', 'revision' => $template->fresh()->revision()])->assertSessionHas('success');
         $this->assertSame([2, 'compact', 'Main'], [$template->fresh()->currentVersion->version, $template->fresh()->currentVersion->layout, $template->fresh()->name]);
+    }
+
+    /**
+     * Two people on one page: the second one's save or publish is refused, with the first one's work
+     * untouched, until they have seen it.
+     */
+    public function test_an_old_page_does_not_overwrite_newer_work(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $template = $this->makeTemplate($company);
+        $admin = $this->companyAdmin($company);
+        $publisher = $this->staffWith($company, 'Signature Template View', 'Signature Template Publish');
+        $url = $this->siteUrl("/en/admin/templates/{$template->id}");
+        $opened = fn (): string => $this->actingAs($admin)->get("{$url}/edit")->assertOk()->viewData('page')['props']['template']['revision'];
+        $message = 'This signature changed since you opened the page, so nothing was saved. See the newer one first.';
+
+        $old = $opened();
+        // Someone else saves meanwhile, in the same second.
+        $this->actingAs($admin)->put($url, $this->form(['name' => 'Newer', 'revision' => $old]))->assertSessionHasNoErrors();
+
+        $this->actingAs($admin)->put($url, $this->form(['name' => 'Older', 'layout' => 'compact', 'revision' => $old]))->assertSessionHasErrors(['revision' => $message]);
+        $this->actingAs($admin)->post("{$url}/publish", $this->form(['name' => 'Older', 'layout' => 'compact', 'revision' => $old]))->assertSessionHasErrors(['revision' => $message]);
+        $this->actingAs($publisher)->post("{$url}/publish", $this->form(['revision' => $old]))->assertSessionHasErrors(['revision' => $message]);
+        $this->assertSame(['Newer', 'photo-side', TemplateStatus::DRAFT], [$template->fresh()->name, $template->fresh()->layout, $template->fresh()->status]);
+
+        // A page that does not say what it was opened with is refused too.
+        $this->actingAs($admin)->put($url, $this->form())->assertSessionHasErrors('revision');
+        $this->actingAs($admin)->post("{$url}/publish")->assertSessionHasErrors('revision');
+
+        // Publishing is newer work as well, and so is taking the template out of use.
+        $seen = $opened();
+        $this->actingAs($publisher)->post("{$url}/publish", $this->form(['revision' => $seen]))->assertSessionHas('success');
+        $this->actingAs($admin)->put($url, $this->form(['revision' => $seen]))->assertSessionHasErrors('revision');
+        $seen = $opened();
+        $template->fresh()->archive();
+        $this->actingAs($admin)->post("{$url}/publish", $this->form(['revision' => $seen]))->assertSessionHasErrors('revision');
+
+        // With the newer one on the screen it goes on.
+        $this->actingAs($admin)->post("{$url}/publish", $this->form(['layout' => 'compact', 'revision' => $opened()]))->assertSessionHas('success');
+        $this->assertSame('compact', $template->fresh()->currentVersion->layout);
     }
 
     /**

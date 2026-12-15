@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent } from 'vue';
 
 import { confirm } from '@/lib/confirm';
-import { forms, page } from '@/test/setup';
+import { forms, page, router } from '@/test/setup';
 
 import Edit from '../Edit.vue';
 
@@ -21,7 +21,7 @@ const props = {
     locales: [{ code: 'ar', native: 'العربية', dir: 'rtl' as const }],
     template: {
         id: 7, name: 'Main', layout: 'photo-side', layout_label: '', company: 'Mazaya', company_id: 1, is_shared: false, is_locked: false, is_in_use: true,
-        status: 0, status_label: 'Draft', version: null, published_at: null, has_unpublished_changes: true, settings,
+        status: 0, status_label: 'Draft', version: null, published_at: null, has_unpublished_changes: true, settings, revision: 'first',
     },
     versions: [], can: { update: true, publish: true, assign: false, duplicate: true, delete: true }, affectedAccounts: 3,
     company: { id: 1, name: 'Mazaya', primary_color: '#1B2A5E', secondary_color: '#A88433' },
@@ -67,5 +67,37 @@ describe('the designer', () => {
         // The whole form goes to the publish address: nothing else can be published.
         expect(form.post.mock.calls[0][0]).toContain('/templates/7/publish');
         expect(form.data().layout).toBe('compact');
+    });
+
+    it('says that someone changed the signature, and keeps the screen until the newer one is asked for', async () => {
+        const wrapper = mount(Edit, { props, global: { stubs: { teleport: true } } });
+        const form = forms.filter((item) => 'layout' in item).at(-1)!;
+        const button = (text: string) => wrapper.findAll('button').find((item) => item.text() === text);
+        await flushPromises();
+        expect(form.transformed!(form.data()).revision).toBe('first');
+        expect(button('Show the newer one')).toBeUndefined();
+
+        form.name = 'Mine';
+        form.isDirty = true;
+        // As the refused save comes back: the page knows of the newer one.
+        await wrapper.setProps({ template: { ...props.template, name: 'Theirs', revision: 'second' } });
+        expect(wrapper.text()).toContain('Someone changed this signature after you opened the page.');
+        expect(form.name).toBe('Mine');
+        expect(form.transformed!(form.data()).revision).toBe('first');
+        expect(button('Publish')!.attributes('disabled')).toBeDefined();
+
+        vi.mocked(confirm).mockClear().mockResolvedValueOnce(false);
+        await button('Show the newer one')!.trigger('click');
+        await flushPromises();
+        expect(vi.mocked(confirm).mock.calls[0][0].description).toContain('You lose the changes you have not saved.');
+        expect(router.reload).not.toHaveBeenCalled();
+
+        await button('Show the newer one')!.trigger('click');
+        await flushPromises();
+        router.reload.mock.calls[0][0].onSuccess();
+        await flushPromises();
+        expect(vi.mocked(form.defaults as (values: { name: string }) => void).mock.calls.at(-1)![0].name).toBe('Theirs');
+        expect(form.transformed!(form.data()).revision).toBe('second');
+        expect(button('Show the newer one')).toBeUndefined();
     });
 });

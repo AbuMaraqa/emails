@@ -216,6 +216,23 @@ class Template extends Model
     }
 
     /**
+     * What the template is now, in a few letters: a page sends back the one it was opened with, and
+     * another one means someone saved, published or archived since. Made of the content, not of
+     * `updated_at`, which does not tell two saves in one second apart.
+     */
+    public function revision(): string
+    {
+        return hash('xxh128', (string) json_encode([
+            $this->name,
+            $this->layout,
+            $this->is_locked,
+            SignatureSettings::normalize($this->settings),
+            $this->status->value,
+            $this->current_version_id,
+        ]));
+    }
+
+    /**
      * Freezes the draft as the next version; the signatures of every account that uses the template
      * are drawn from it. Brings an archived template back too.
      */

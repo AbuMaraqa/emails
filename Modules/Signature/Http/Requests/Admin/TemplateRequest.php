@@ -14,6 +14,9 @@ use Modules\Signature\Support\SignatureSettings;
 
 class TemplateRequest extends FormRequest
 {
+    /** Template::revision() as the page was opened with it; the controller compares it. */
+    protected const REVISION_RULES = ['required', 'string'];
+
     /**
      * The route's `can` middleware checked the permission; the policy decides on this template
      * (a shared one: Super Admin only).
@@ -85,6 +88,8 @@ class TemplateRequest extends FormRequest
             $rules['shared'] = ['boolean', $this->mayShare()];
             $rules['company_id'] = ['exclude_if:shared,true', 'required', 'integer', $this->reachedCompany()];
             $rules['assign_to_company'] = ['boolean'];
+        } else {
+            $rules['revision'] = self::REVISION_RULES;
         }
 
         return $rules;
@@ -129,6 +134,7 @@ class TemplateRequest extends FormRequest
             'settings.secondary_color.regex' => __('Use a colour like #1B2A5E.'),
             'settings.text_color.regex' => __('Use a colour like #1B2A5E.'),
             'company_id.required' => __('Choose a company first.'),
+            'revision.required' => __('Reload the page and try again.'),
         ];
     }
 

@@ -18,6 +18,6 @@ class TemplatePublishRequest extends TemplateRequest
      */
     public function rules(): array
     {
-        return $this->has('settings') ? parent::rules() : [];
+        return $this->has('settings') ? parent::rules() : ['revision' => self::REVISION_RULES];
     }
 }

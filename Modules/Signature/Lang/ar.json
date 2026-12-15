@@ -86,7 +86,11 @@
     "Save without publishing": "حفظ دون نشر",
     "Publish this signature?": "هل تريد نشر هذا التوقيع؟",
     "No mail account uses it yet, so nobody's signature changes.": "لا يستخدمه أي حساب بريد بعد، فلن يتغيّر توقيع أحد.",
-    "This signature changed since you opened the page. Reload the page, then publish it.": "تغيّر هذا التوقيع بعد أن فتحت الصفحة. أعد تحميلها ثم انشره.",
+    "This signature changed since you opened the page, so nothing was saved. See the newer one first.": "تغيّر هذا التوقيع بعد أن فتحت الصفحة، فلم يُحفظ شيء. اطّلع على الأحدث أولًا.",
+    "Reload the page and try again.": "أعد تحميل الصفحة ثم حاول مرة أخرى.",
+    "Someone changed this signature after you opened the page. What is on your screen is still here, but it cannot be saved over the newer one.": "عدّل شخص آخر هذا التوقيع بعد أن فتحت الصفحة. ما كتبته ما زال على شاشتك، لكن لا يمكن حفظه فوق النسخة الأحدث.",
+    "Show the newer one": "عرض النسخة الأحدث",
+    "Show the newer signature?": "هل تريد عرض النسخة الأحدث؟",
     "You can use this signature as it is, or make a copy of it and change the copy.": "يمكنك استخدام هذا التوقيع كما هو، أو أخذ نسخة منه وتعديلها.",
     "Make a copy for :company": "إنشاء نسخة خاصة بشركة :company",
 
