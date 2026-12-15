@@ -28,6 +28,8 @@ class SidebarServiceProvider extends ServiceProvider
         $sidebar = $this->app->make(SidebarService::class);
 
         $sidebar->add((new SidebarItem('Dashboard', 'home', [], 'dashboard', 0))->section('Overview'));
+
+        $sidebar->add((new SidebarItem('Users', 'users', ['User View List'], 'users.index', 70))->section('Administration'));
     }
 
     /**

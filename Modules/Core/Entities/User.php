@@ -6,6 +6,8 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
@@ -93,6 +95,35 @@ class User extends Authenticatable implements HasMedia
     public function isActive(): bool
     {
         return $this->status === UserStatus::ACTIVE;
+    }
+
+    /**
+     * Whether this account is the platform's only active Super Admin: it must keep that role,
+     * stay active and never be deleted.
+     */
+    public function isLastActiveSuperAdmin(): bool
+    {
+        return $this->isSuperAdmin()
+            && $this->isActive()
+            && static::role(UserRole::SUPER_ADMIN->value)->where('status', UserStatus::ACTIVE)->whereKeyNot($this->id)->doesntExist();
+    }
+
+    /**
+     * A new password set by an admin. The account's open sessions and "remember me" end with it:
+     * the old password opens nothing any more.
+     */
+    public function resetPassword(#[\SensitiveParameter] string $password): void
+    {
+        DB::transaction(function () use ($password): void {
+            $this->forceFill(['password' => $password, 'remember_token' => Str::random(60)])->saveQuietly();
+            DB::table((string) config('session.table', 'sessions'))->where('user_id', $this->id)->delete();
+        });
+
+        activity(class_basename($this))
+            ->performedOn($this)
+            ->causedBy(auth()->user())
+            ->event('password-reset')
+            ->log('The password of this account was changed by an admin');
     }
 
     public function registerMediaCollections(): void
