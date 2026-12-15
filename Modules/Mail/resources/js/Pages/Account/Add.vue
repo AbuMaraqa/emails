@@ -7,6 +7,7 @@ import type { Option } from '@/Components/form/SelectInput.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { t } from '@/lib/i18n';
+import { openedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
 
 import CompanyNotice from '@modules/Employee/resources/js/Pages/parts/CompanyNotice.vue';
@@ -23,6 +24,7 @@ const props = defineProps<{
     maxQuotaMb: number;
 }>();
 
+const company = openedCompany();
 const form = useForm<AccountForm>({
     local_part: '',
     domain_id: props.domainOptions.length === 1 ? Number(props.domainOptions[0].value) : null,
@@ -35,7 +37,7 @@ const form = useForm<AccountForm>({
 const companyError = computed(() => (form.errors as Record<string, string | undefined>).company);
 
 function submit(): void {
-    form.transform((data) => ({ ...data, quota_mb: data.quota_mb === '' ? null : data.quota_mb })).post(route('accounts.store'));
+    form.transform((data) => ({ ...data, company_id: company?.id ?? null, quota_mb: data.quota_mb === '' ? null : data.quota_mb })).post(route('accounts.store'));
 }
 </script>
 

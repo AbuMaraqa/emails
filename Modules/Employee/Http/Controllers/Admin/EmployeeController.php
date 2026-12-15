@@ -205,14 +205,15 @@ class EmployeeController extends Controller
     }
 
     /**
-     * Adds and updates employees of the current company from a CSV; the result (and the lines
+     * Adds and updates employees of the current company, the one the page was opened for, from a
+     * CSV; the result (and the lines
      * left out) shows above the list.
      */
     public function import(Request $request, EmployeeCsvService $service): RedirectResponse
     {
         abort_unless($request->user()->can('Employee Update'), 403);
 
-        $companyId = app(CurrentCompany::class)->require();
+        $companyId = app(CurrentCompany::class)->requireConfirmed($request);
 
         $request->validate([
             'file' => ['required', 'file', 'max:'.EmployeeCsvService::MAX_KILOBYTES, 'mimes:csv,txt', 'extensions:csv,txt'],
@@ -230,10 +231,12 @@ class EmployeeController extends Controller
 
     /**
      * Activate, deactivate or delete the chosen employees. Every id must be an employee the user
-     * reaches in the current company, or nothing is done.
+     * reaches in the current company, the one the list was opened for, or nothing is done.
      */
     public function bulk(Request $request): RedirectResponse
     {
+        app(CurrentCompany::class)->confirm($request);
+
         $data = $request->validate([
             'action' => ['required', Rule::in(['activate', 'deactivate', 'delete'])],
             'ids' => ['required', 'array', 'min:1', 'max:500'],

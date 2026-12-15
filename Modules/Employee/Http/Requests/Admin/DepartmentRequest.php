@@ -25,12 +25,13 @@ class DepartmentRequest extends FormRequest
 
     /**
      * A new department goes into the current company: without one (a Super Admin in "All
-     * companies") nothing else is checked, the admin is asked to pick a company first.
+     * companies") the admin is asked to pick one first, and a page opened for another company is
+     * refused; nothing else is checked then.
      */
     protected function prepareForValidation(): void
     {
         if (! $this->route('department') instanceof Department) {
-            app(CurrentCompany::class)->require();
+            app(CurrentCompany::class)->requireConfirmed($this);
         }
 
         foreach (array_keys(config('app.locales')) as $locale) {

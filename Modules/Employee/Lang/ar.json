@@ -66,6 +66,7 @@
     "Import": "استيراد",
     "Import employees": "استيراد الموظفين",
     "From a CSV file saved as UTF-8.": "من ملف CSV محفوظ بترميز UTF-8.",
+    "The employees go into :company.": "سيُضاف الموظفون إلى شركة :company.",
     "CSV file": "ملف CSV",
     "File": "الملف",
     "Up to :rows rows and 2 MB. Employees are matched by their number: a known number is updated, a new one is added.": "حتى :rows سطر و2 ميغابايت. يُطابَق الموظفون برقمهم الوظيفي: الرقم الموجود تُحدَّث بياناته، والرقم الجديد يُضاف موظفًا جديدًا.",

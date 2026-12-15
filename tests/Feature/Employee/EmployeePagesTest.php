@@ -174,7 +174,7 @@ class EmployeePagesTest extends DatabaseTestCase
             ->assertSessionHasErrors('employee_number');
 
         $this->actingAs($this->companyAdmin($second))
-            ->post($this->siteUrl('/ar/admin/employees'), $this->payload(null))
+            ->post($this->siteUrl('/ar/admin/employees'), $this->payload(null, ['company_id' => $second->id]))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(1, Employee::withoutCompanyScope()->where('company_id', $second->id)->where('employee_number', 'E-001')->count());
@@ -270,6 +270,7 @@ class EmployeePagesTest extends DatabaseTestCase
     private function payload(?int $departmentId, array $overrides = []): array
     {
         return array_replace([
+            'company_id' => $this->firstCompanyId(),
             'translations' => [
                 'ar' => ['first_name' => 'شادي', 'last_name' => 'مرقة', 'job_title' => 'مدير المبيعات', 'work_location' => 'رام الله'],
                 'en' => ['first_name' => 'Shadi', 'last_name' => 'Maraqa', 'job_title' => 'Sales Manager', 'work_location' => 'Ramallah'],

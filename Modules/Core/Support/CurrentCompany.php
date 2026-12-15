@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Support;
 
+use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
@@ -59,6 +60,36 @@ class CurrentCompany
         return $this->id() ?? throw ValidationException::withMessages([
             'company' => __('Choose a company first.'),
         ]);
+    }
+
+    /**
+     * The current company, once the page the request comes from was opened for it. Every tab shares
+     * the session: a page says which company it was opened for (`company_id`, empty for "All
+     * companies"), and after another tab switched company it is refused, as is a request that does
+     * not say. Called by whatever writes into "the current company".
+     */
+    public function confirm(Request $request): ?int
+    {
+        $sent = $request->input('company_id');
+        $opened = is_numeric($sent) ? (int) $sent : null;
+
+        if (! $request->has('company_id') || ($sent !== null && $opened === null) || $opened !== $this->id()) {
+            throw ValidationException::withMessages([
+                'company' => __('The current company changed since you opened this page. Reload the page and try again.'),
+            ]);
+        }
+
+        return $opened;
+    }
+
+    /**
+     * confirm() for what needs one company: a Super Admin in "All companies" picks one first.
+     */
+    public function requireConfirmed(Request $request): int
+    {
+        $this->require();
+
+        return (int) $this->confirm($request);
     }
 
     /**

@@ -14,6 +14,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
 import { can, t } from '@/lib/i18n';
 import { CircleCheck, Download, MinusSmall, Pencil, Trash2, Upload, UserRound } from '@/lib/icons';
+import { openedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
 import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
 
@@ -52,6 +53,7 @@ const props = defineProps<{
     csvMaxRows: number;
 }>();
 
+const company = openedCompany();
 const importOpen = ref(false);
 const dataTable = ref<{ clearSelection: () => void }>();
 const bulkError = ref<string | null>(null);
@@ -88,7 +90,7 @@ async function bulk(action: 'activate' | 'deactivate' | 'delete', ids: (number |
     bulkError.value = null;
     router.post(
         route('employees.bulk'),
-        { action, ids },
+        { action, ids, company_id: company?.id ?? null },
         {
             preserveScroll: true,
             onSuccess: () => dataTable.value?.clearSelection(),
@@ -114,7 +116,7 @@ async function remove(row: Row): Promise<void> {
     </PageHeader>
 
     <ImportResultCard v-if="importResult" :key="JSON.stringify(importResult)" :result="importResult" />
-    <ImportDialog v-model:open="importOpen" :columns="csvColumns" :max-rows="csvMaxRows" />
+    <ImportDialog v-model:open="importOpen" :columns="csvColumns" :max-rows="csvMaxRows" :company="company" />
 
     <DataTable
         ref="dataTable"

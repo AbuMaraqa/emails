@@ -7,6 +7,7 @@ import type { Option } from '@/Components/form/SelectInput.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { t } from '@/lib/i18n';
+import { openedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
 
 import CompanyNotice from '../parts/CompanyNotice.vue';
@@ -15,6 +16,7 @@ import EmployeeFields, { type EmployeeForm, type EmployeeTranslation, type Local
 defineOptions({ layout: AdminLayout });
 const props = defineProps<{ departmentOptions: Option[]; statusOptions: Option[]; platformOptions: Option[]; locales: LocaleInfo[] }>();
 
+const company = openedCompany();
 const form = useForm<EmployeeForm>({
     translations: Object.fromEntries(
         props.locales.map((locale): [string, EmployeeTranslation] => [locale.code, { first_name: '', last_name: '', job_title: '', work_location: '' }]),
@@ -35,7 +37,7 @@ const form = useForm<EmployeeForm>({
 const companyError = computed(() => (form.errors as Record<string, string | undefined>).company);
 
 function submit(): void {
-    form.post(route('employees.store'), { forceFormData: true });
+    form.transform((data) => ({ ...data, company_id: company?.id ?? null })).post(route('employees.store'), { forceFormData: true });
 }
 </script>
 

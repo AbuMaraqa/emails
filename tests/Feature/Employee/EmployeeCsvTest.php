@@ -93,7 +93,7 @@ class EmployeeCsvTest extends DatabaseTestCase
             ."E-002,سارة,أحمد,Sara,Ahmad,,,,,,,\n";
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/import'), ['file' => $this->csvFile($csv)])
+            ->post($this->siteUrl('/ar/admin/employees/import'), ['company_id' => $this->firstCompanyId(), 'file' => $this->csvFile($csv)])
             ->assertSessionHasNoErrors()
             ->assertSessionHas('import_result', fn (array $result) => $result['created'] === 1 && $result['updated'] === 1 && $result['errors'] === []);
 
@@ -117,7 +117,7 @@ class EmployeeCsvTest extends DatabaseTestCase
         // A Super Admin in "All companies" picks a company first.
         $this->actingAs($this->superAdmin())
             ->withSession([CurrentCompany::SESSION_KEY => null])
-            ->post($this->siteUrl('/ar/admin/employees/import'), ['file' => $this->csvFile($csv)])
+            ->post($this->siteUrl('/ar/admin/employees/import'), ['company_id' => $this->firstCompanyId(), 'file' => $this->csvFile($csv)])
             ->assertSessionHasErrors(['company' => __('Choose a company first.')]);
     }
 
@@ -139,7 +139,7 @@ class EmployeeCsvTest extends DatabaseTestCase
             ."E-006,هدى,يوسف,Huda,Yousef,,,,,,,left\n";
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/import'), ['file' => $this->csvFile($csv)])
+            ->post($this->siteUrl('/ar/admin/employees/import'), ['company_id' => $this->firstCompanyId(), 'file' => $this->csvFile($csv)])
             ->assertSessionHas('import_result', function (array $result): bool {
                 $this->assertSame(2, $result['created']);
                 $this->assertSame(0, $result['updated']);
@@ -156,7 +156,7 @@ class EmployeeCsvTest extends DatabaseTestCase
 
         // A header that is not the template's is refused whole.
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/import'), ['file' => $this->csvFile("name,email\nShadi,s@x.ps\n")])
+            ->post($this->siteUrl('/ar/admin/employees/import'), ['company_id' => $this->firstCompanyId(), 'file' => $this->csvFile("name,email\nShadi,s@x.ps\n")])
             ->assertSessionHasErrors('file');
     }
 
@@ -171,14 +171,14 @@ class EmployeeCsvTest extends DatabaseTestCase
         }
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/import'), ['file' => $this->csvFile($csv)])
+            ->post($this->siteUrl('/ar/admin/employees/import'), ['company_id' => $this->firstCompanyId(), 'file' => $this->csvFile($csv)])
             ->assertSessionHasErrors(['file' => __('The file has more than :max rows. Split it into smaller files.', ['max' => '2,000'])]);
 
         $this->assertSame(0, Employee::withoutCompanyScope()->count());
 
         // Nor is a file over 2 MB read.
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/import'), ['file' => UploadedFile::fake()->create('big.csv', 2049, 'text/csv')])
+            ->post($this->siteUrl('/ar/admin/employees/import'), ['company_id' => $this->firstCompanyId(), 'file' => UploadedFile::fake()->create('big.csv', 2049, 'text/csv')])
             ->assertSessionHasErrors('file');
     }
 
@@ -192,30 +192,30 @@ class EmployeeCsvTest extends DatabaseTestCase
         $admin = $this->companyAdmin($own);
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'deactivate', 'ids' => [$first->id, $stranger->id]])
+            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['company_id' => $this->firstCompanyId(), 'action' => 'deactivate', 'ids' => [$first->id, $stranger->id]])
             ->assertSessionHasErrors('ids.1');
 
         $this->assertSame(EmployeeStatus::ACTIVE, $first->fresh()->status);
         $this->assertSame(EmployeeStatus::ACTIVE, Employee::withoutCompanyScope()->find($stranger->id)->status);
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'deactivate', 'ids' => [$first->id, $second->id]])
+            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['company_id' => $this->firstCompanyId(), 'action' => 'deactivate', 'ids' => [$first->id, $second->id]])
             ->assertSessionHasNoErrors()
             ->assertSessionHas('success');
         $this->assertSame(EmployeeStatus::INACTIVE, $first->fresh()->status);
         $this->assertSame(EmployeeStatus::INACTIVE, $second->fresh()->status);
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'activate', 'ids' => [$first->id]])
+            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['company_id' => $this->firstCompanyId(), 'action' => 'activate', 'ids' => [$first->id]])
             ->assertSessionHasNoErrors();
         $this->assertSame(EmployeeStatus::ACTIVE, $first->fresh()->status);
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'archive', 'ids' => [$first->id]])
+            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['company_id' => $this->firstCompanyId(), 'action' => 'archive', 'ids' => [$first->id]])
             ->assertSessionHasErrors('action');
 
         $this->actingAs($admin)
-            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'delete', 'ids' => [$second->id]])
+            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['company_id' => $this->firstCompanyId(), 'action' => 'delete', 'ids' => [$second->id]])
             ->assertSessionHasNoErrors();
         $this->assertSoftDeleted($second);
         $this->assertNotSoftDeleted($first);
@@ -223,7 +223,7 @@ class EmployeeCsvTest extends DatabaseTestCase
         // Deleting needs the delete permission, changing the status the update one.
         $admin->roles->first()->revokePermissionTo('Employee Delete');
         $this->actingAs($admin->fresh())
-            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['action' => 'delete', 'ids' => [$first->id]])
+            ->post($this->siteUrl('/ar/admin/employees/bulk'), ['company_id' => $this->firstCompanyId(), 'action' => 'delete', 'ids' => [$first->id]])
             ->assertForbidden();
         $this->assertNotSoftDeleted($first);
     }

@@ -45,15 +45,15 @@ class DepartmentPagesTest extends DatabaseTestCase
                 ->where('table.meta.total', 1)
                 ->where('table.data.0.name', 'Sales'));
 
-        // A company id in the request is ignored: the department goes into the current company.
+        // Another company's id is refused: the department goes into the current company or nowhere.
         $other = $this->makeCompany('Other');
         $this->actingAs($admin)
             ->post($this->siteUrl('/ar/admin/departments'), $this->payload(['company_id' => $other->id, 'translations' => [
                 'ar' => ['name' => 'الدعم'],
                 'en' => ['name' => 'Support'],
             ]]))
-            ->assertSessionHasNoErrors();
-        $this->assertSame($company->id, Department::withoutCompanyScope()->whereTranslation('name', 'Support', 'en')->value('company_id'));
+            ->assertSessionHasErrors('company');
+        $this->assertFalse(Department::withoutCompanyScope()->whereTranslation('name', 'Support', 'en')->exists());
 
         // The same name twice in one company is refused.
         $this->actingAs($admin)
@@ -152,6 +152,7 @@ class DepartmentPagesTest extends DatabaseTestCase
     private function payload(array $overrides = []): array
     {
         return array_replace([
+            'company_id' => $this->firstCompanyId(),
             'translations' => [
                 'ar' => ['name' => 'المبيعات'],
                 'en' => ['name' => 'Sales'],

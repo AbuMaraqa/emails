@@ -329,6 +329,7 @@ class AccountPagesTest extends DatabaseTestCase
     private function payload(int $domainId, ?int $employeeId, array $overrides = []): array
     {
         return array_replace([
+            'company_id' => $this->firstCompanyId(),
             'local_part' => 'shadi',
             'domain_id' => $domainId,
             'employee_id' => $employeeId,

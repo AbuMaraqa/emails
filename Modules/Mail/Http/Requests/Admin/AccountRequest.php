@@ -31,13 +31,14 @@ class AccountRequest extends FormRequest
 
     /**
      * A new account goes into the current company: without one (a Super Admin in "All
-     * companies") nothing else is checked, the admin is asked to pick a company first.
+     * companies") the admin is asked to pick one first, and a page opened for another company is
+     * refused; nothing else is checked then.
      * The part before @ is saved trimmed and in lower case.
      */
     protected function prepareForValidation(): void
     {
         if (! $this->route('account') instanceof Account) {
-            app(CurrentCompany::class)->require();
+            app(CurrentCompany::class)->requireConfirmed($this);
         }
 
         if (is_string($this->input('local_part'))) {

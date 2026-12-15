@@ -21,4 +21,13 @@ trait MakesCompanies
 
         return $company;
     }
+
+    /**
+     * What an add page sends as `company_id` unless the test says otherwise: the test's first
+     * company, the one its people work in.
+     */
+    protected function firstCompanyId(): ?int
+    {
+        return Company::withoutGlobalScopes()->min('id');
+    }
 }

@@ -27,7 +27,8 @@ const visible = computed(() => companies.value.length > 1 || (canChooseAll.value
 function choose(id: number | null): void {
     if (id === (current.value?.id ?? null)) return;
 
-    router.put(route('current-company.update'), { company_id: id }, { preserveScroll: false });
+    // The page opens again for the new company (see lib/openedCompany).
+    router.put(route('current-company.update'), { company_id: id }, { preserveScroll: false, preserveState: false });
 }
 </script>
 

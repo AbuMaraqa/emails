@@ -8,13 +8,15 @@ import Button from '@/Components/ui/Button.vue';
 import Modal from '@/Components/ui/Modal.vue';
 import { t } from '@/lib/i18n';
 import { Download } from '@/lib/icons';
+import type { OpenedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
 
 /**
- * Upload a CSV to add and update employees of the current company. The template holds the
+ * Upload a CSV to add and update employees of the company the page was opened for, named in the
+ * dialog and sent along: the server refuses it when that changed in another tab. The template holds the
  * columns the import reads; the result shows above the list once the page reloads.
  */
-const props = defineProps<{ columns: string[]; maxRows: number }>();
+const props = defineProps<{ columns: string[]; maxRows: number; company: OpenedCompany | null }>();
 
 const open = defineModel<boolean>('open', { required: true });
 
@@ -30,7 +32,7 @@ function pick(event: Event): void {
 }
 
 function submit(): void {
-    form.post(route('employees.import'), {
+    form.transform((data) => ({ ...data, company_id: props.company?.id ?? null })).post(route('employees.import'), {
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -45,6 +47,7 @@ function submit(): void {
 <template>
     <Modal v-model:open="open" :title="t('Import employees')" :description="t('From a CSV file saved as UTF-8.')">
         <form class="grid gap-4" @submit.prevent="submit">
+            <p v-if="company" class="text-sm font-medium text-ink">{{ t('The employees go into :company.', { company: company.name }) }}</p>
             <p v-if="errors.company" role="alert" class="rounded-lg bg-warning-50 px-3.5 py-2.5 text-sm text-warning-700 dark:bg-warning-500/10 dark:text-warning-400">{{ errors.company }}</p>
 
             <Field :id="id" :label="t('CSV file')" required :error="errors.file" :hint="limits">

@@ -142,6 +142,7 @@
 
     "Choose a company first.": "اختر شركة أولًا.",
     "You cannot add records to this company.": "لا يمكنك الإضافة إلى هذه الشركة.",
+    "The current company changed since you opened this page. Reload the page and try again.": "تغيّرت الشركة الحالية بعد فتح هذه الصفحة. أعد تحميل الصفحة ثم حاول مرة أخرى.",
 
     "Select companies": "اختر الشركات",
     "The account sees and manages only these companies.": "لا يرى صاحب الحساب ولا يدير إلا هذه الشركات.",
