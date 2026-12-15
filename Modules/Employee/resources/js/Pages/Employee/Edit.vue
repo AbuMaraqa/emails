@@ -11,6 +11,7 @@ import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
 
 import EmployeeFields, { type EmployeeForm, type EmployeeTranslation, type LocaleInfo, type SocialLinkForm } from './EmployeeFields.vue';
+import EmployeeAccountsCard from './parts/EmployeeAccountsCard.vue';
 import InviteCard from './parts/InviteCard.vue';
 
 defineOptions({ layout: AdminLayout });
@@ -31,6 +32,8 @@ const props = defineProps<{
     };
     photo: ExistingImage[];
     account: { email: string } | null;
+    defaultInviteEmail: string | null;
+    accounts: { id: number; email: string; type_label: string; status: number; status_label: string }[];
     departmentOptions: Option[];
     statusOptions: Option[];
     platformOptions: Option[];
@@ -76,7 +79,8 @@ function submit(): void {
         <FormActions :processing="form.processing" :cancel-href="route('employees.index')" :submit-label="t('Update')" />
     </form>
 
-    <div class="mt-6">
-        <InviteCard :employee-id="employee.id" :account="account" />
+    <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
+        <EmployeeAccountsCard :accounts="accounts" />
+        <InviteCard :employee-id="employee.id" :account="account" :default-email="defaultInviteEmail" />
     </div>
 </template>

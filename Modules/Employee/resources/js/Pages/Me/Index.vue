@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import Badge from '@/Components/ui/Badge.vue';
 import Card from '@/Components/ui/Card.vue';
 import EmployeeLayout from '@/Layouts/EmployeeLayout.vue';
 import { t } from '@/lib/i18n';
@@ -25,7 +26,21 @@ interface Profile {
     social_links: { platform: number; label: string; url: string }[];
 }
 
-const props = defineProps<{ employee: Profile }>();
+interface MailAccount {
+    email: string;
+    type: number;
+    type_label: string;
+    status: number;
+    status_label: string;
+    quota_mb: number | null;
+}
+
+const props = defineProps<{ employee: Profile; accounts: MailAccount[] }>();
+
+/** AccountStatus: 1 active, 2 suspended, 9 deleted on the server, 0 pending. */
+function statusTone(status: number): 'success' | 'warning' | 'danger' | 'neutral' {
+    return ({ 1: 'success', 2: 'warning', 9: 'danger' } as const)[status as 1 | 2 | 9] ?? 'neutral';
+}
 
 /** The phones and the extension, only those the employee has. */
 const contacts = computed(() =>
@@ -86,6 +101,23 @@ const contacts = computed(() =>
                 </dl>
             </Card>
         </div>
+
+        <Card :title="t('My mail accounts')">
+            <ul v-if="accounts.length" class="divide-y divide-line">
+                <li v-for="account in accounts" :key="account.email" class="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <span class="flex min-w-0 items-center gap-2.5">
+                        <Letter class="size-4.5 shrink-0 text-muted" />
+                        <span dir="ltr" class="truncate font-medium">{{ account.email }}</span>
+                    </span>
+                    <span class="flex flex-wrap items-center gap-2 text-sm">
+                        <Badge>{{ account.type_label }}</Badge>
+                        <Badge :tone="statusTone(account.status)" dot>{{ account.status_label }}</Badge>
+                        <span v-if="account.quota_mb" class="tabular text-muted" dir="ltr">{{ account.quota_mb.toLocaleString('en') }} MB</span>
+                    </span>
+                </li>
+            </ul>
+            <p v-else class="text-sm text-muted">{{ t('No mail accounts are linked to you yet.') }}</p>
+        </Card>
 
         <Card v-if="employee.social_links.length" :title="t('Links')">
             <ul class="flex flex-wrap gap-2">

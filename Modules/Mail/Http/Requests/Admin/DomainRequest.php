@@ -5,6 +5,8 @@ namespace Modules\Mail\Http\Requests\Admin;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+use Modules\Mail\Entities\Account;
 use Modules\Mail\Entities\Domain;
 
 class DomainRequest extends FormRequest
@@ -58,6 +60,38 @@ class DomainRequest extends FormRequest
             ],
             'dkim_selector' => ['nullable', 'string', 'max:63', 'regex:/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/'],
             'active' => ['required', 'boolean'],
+        ];
+    }
+
+    /**
+     * A domain with mail accounts keeps its company and its name: each account belongs to the
+     * domain's company and its address is made of the domain's name. Deleted records do not count.
+     */
+    public function after(): array
+    {
+        return [
+            function (Validator $validator): void {
+                $domain = $this->route('domain');
+
+                if (! $domain instanceof Domain || $validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                $moving = (int) $this->input('company_id') !== $domain->company_id;
+                $renaming = $this->input('name') !== $domain->name;
+
+                if ((! $moving && ! $renaming) || Account::withoutCompanyScope()->where('domain_id', $domain->id)->doesntExist()) {
+                    return;
+                }
+
+                if ($moving) {
+                    $validator->errors()->add('company_id', __('This domain has mail accounts, so it cannot move to another company. Delete its account records first.'));
+                }
+
+                if ($renaming) {
+                    $validator->errors()->add('name', __('This domain has mail accounts, so its name cannot change. Delete its account records first.'));
+                }
+            },
         ];
     }
 

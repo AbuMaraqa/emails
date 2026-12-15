@@ -21,6 +21,7 @@ class SidebarServiceProvider extends ServiceProvider
         $sidebar = $this->app->make(SidebarService::class);
 
         $sidebar->add((new SidebarItem('Domains', 'domains', ['Domain View List'], 'domains.index', 30))->section('Mail'));
+        $sidebar->add((new SidebarItem('Mail Accounts', 'mailboxes', ['Mail Account View List'], 'accounts.index', 32))->section('Mail'));
     }
 
     /**

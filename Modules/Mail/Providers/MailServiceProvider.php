@@ -9,8 +9,12 @@ use Illuminate\Support\ServiceProvider;
 use Modules\Mail\Console\CheckDomainsDnsCommand;
 use Modules\Mail\Entities\DnsCheck;
 use Modules\Mail\Entities\Domain;
+use Modules\Mail\Entities\Account;
 use Modules\Mail\Interfaces\DnsResolverInterface;
+use Modules\Mail\Interfaces\MailServerProviderInterface;
+use Modules\Mail\Policies\AccountPolicy;
 use Modules\Mail\Policies\DomainPolicy;
+use Modules\Mail\Services\Providers\ManualProvider;
 use Modules\Mail\Support\PhpDnsResolver;
 use Nwidart\Modules\Traits\PathNamespace;
 use RecursiveDirectoryIterator;
@@ -36,6 +40,7 @@ class MailServiceProvider extends ServiceProvider
         $this->registerViews();
 
         Gate::policy(Domain::class, DomainPolicy::class);
+        Gate::policy(Account::class, AccountPolicy::class);
     }
 
     /**
@@ -48,6 +53,8 @@ class MailServiceProvider extends ServiceProvider
         $this->app->register(SidebarServiceProvider::class);
 
         $this->app->bind(DnsResolverInterface::class, PhpDnsResolver::class);
+        // لا يوجد ربط بخادم البريد بعد: كل عملية على الخادم تُجاب بـ unsupported
+        $this->app->bind(MailServerProviderInterface::class, ManualProvider::class);
     }
 
     /**

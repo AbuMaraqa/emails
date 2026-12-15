@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Employee\Entities\SocialLink;
+use Modules\Mail\Entities\Account;
 
 /**
  * The employee's own area. Everything is read from the signed-in user's employee: no id ever
@@ -47,6 +48,17 @@ class ProfileController extends Controller
                     ->values()
                     ->all(),
             ],
+            // Their mail accounts: their own and the shared ones they are responsible for.
+            'accounts' => $employee->accounts()->get()
+                ->map(fn (Account $account) => [
+                    'email' => $account->email,
+                    'type' => $account->type->value,
+                    'type_label' => $account->type->getLabel(),
+                    'status' => $account->status->value,
+                    'status_label' => $account->status->getLabel(),
+                    'quota_mb' => $account->quota_mb,
+                ])
+                ->all(),
         ]);
     }
 }

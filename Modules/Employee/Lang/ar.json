@@ -107,5 +107,11 @@
     "My profile": "ملفي",
     "Contact details": "بيانات التواصل",
     "Names": "الاسم باللغات",
-    "To change these details, ask your company's admin.": "لتعديل هذه البيانات، تواصل مع مسؤول شركتك."
+    "To change these details, ask your company's admin.": "لتعديل هذه البيانات، تواصل مع مسؤول شركتك.",
+
+    "Mail accounts": "حسابات البريد",
+    "My mail accounts": "حسابات بريدي",
+    "No mail accounts are linked to this employee yet.": "لا توجد حسابات بريد مرتبطة بهذا الموظف بعد.",
+    "No mail accounts are linked to you yet.": "لا توجد حسابات بريد مرتبطة بك بعد.",
+    "Write the employee's e-mail. They have no personal mail account yet.": "اكتب بريد الموظف، فليس له حساب بريد شخصي بعد."
 }

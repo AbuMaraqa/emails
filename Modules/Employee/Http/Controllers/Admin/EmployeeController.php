@@ -20,6 +20,7 @@ use Modules\Employee\Enums\EmployeeStatus;
 use Modules\Employee\Enums\SocialPlatform;
 use Modules\Employee\Http\Requests\Admin\EmployeeRequest;
 use Modules\Employee\Services\EmployeeCsvService;
+use Modules\Mail\Entities\Account;
 use Spatie\QueryBuilder\AllowedFilter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -106,8 +107,19 @@ class EmployeeController extends Controller
         $employee->load(['translations', 'socialLinks', 'media', 'user']);
 
         return Inertia::render('Employee/Employee/Edit', [
-            // The sign-in to the employee area, once invited.
+            // The sign-in to the employee area, once invited, and where a first invitation goes.
             'account' => $employee->user === null ? null : ['email' => $employee->user->email],
+            'defaultInviteEmail' => $employee->defaultInviteEmail(),
+            // The mail accounts this employee is responsible for.
+            'accounts' => $employee->accounts()->get()
+                ->map(fn (Account $account) => [
+                    'id' => $account->id,
+                    'email' => $account->email,
+                    'type_label' => $account->type->getLabel(),
+                    'status' => $account->status->value,
+                    'status_label' => $account->status->getLabel(),
+                ])
+                ->all(),
             'employee' => [
                 'id' => $employee->id,
                 'name' => $employee->fullName(),

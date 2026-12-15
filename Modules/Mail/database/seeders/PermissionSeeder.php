@@ -20,6 +20,16 @@ class PermissionSeeder extends Seeder
             'Domain View List',
             'Domain View',
             'Domain Check DNS',
+            'Mail Account View List',
+            'Mail Account Create',
+            'Mail Account Update',
+            'Mail Account View',
+        ],
+        'IT Admin' => [
+            'Mail Account View List',
+            'Mail Account Create',
+            'Mail Account Update',
+            'Mail Account View',
         ],
     ];
 
@@ -61,6 +71,51 @@ class PermissionSeeder extends Seeder
                 'guard_name' => 'web',
                 'module_name' => 'Domain Management',
             ],
+            [
+                'name' => 'Mail Account View List',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Create',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Update',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Delete',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account View',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Create On Server',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Suspend',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Reset Password',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
+            [
+                'name' => 'Mail Account Delete On Server',
+                'guard_name' => 'web',
+                'module_name' => 'Mail Account Management',
+            ],
         ];
 
         $superAdmin = Role::firstOrCreate(['name' => UserRole::SUPER_ADMIN->value, 'guard_name' => 'web']);
@@ -76,15 +131,19 @@ class PermissionSeeder extends Seeder
             $this->command?->info("Permission {$perm['name']} assigned to role Super Admin");
         }
 
-        // الصلاحيات الافتراضية مرة واحدة: إن كان للدور شيء من صلاحيات هذه الوحدة فلا نغيّره
-        $names = array_column($permissions, 'name');
+        // الصلاحيات الافتراضية مرة واحدة لكل مجموعة: إن كان للدور شيء من صلاحيات المجموعة فلا نغيّره
+        $groups = collect($permissions)->groupBy('module_name')->map(fn ($group) => $group->pluck('name')->all());
 
         foreach (self::ROLE_PERMISSIONS as $roleName => $defaults) {
             $role = Role::firstOrCreate(['name' => $roleName, 'guard_name' => 'web']);
 
-            if ($role->permissions()->whereIn('name', $names)->doesntExist()) {
-                $role->givePermissionTo($defaults);
-                $this->command?->info("Default permissions assigned to role {$roleName}");
+            foreach ($groups as $names) {
+                $given = array_values(array_intersect($defaults, $names));
+
+                if ($given !== [] && $role->permissions()->whereIn('name', $names)->doesntExist()) {
+                    $role->givePermissionTo($given);
+                    $this->command?->info("Default permissions assigned to role {$roleName}");
+                }
             }
         }
 

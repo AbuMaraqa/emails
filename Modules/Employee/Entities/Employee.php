@@ -21,6 +21,8 @@ use Modules\Core\Enums\UserStatus;
 use Modules\Core\Services\ImageService;
 use Modules\Core\Traits\BelongsToCompany;
 use Modules\Employee\Enums\EmployeeStatus;
+use Modules\Mail\Entities\Account;
+use Modules\Mail\Enums\AccountType;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Image\Enums\Fit;
@@ -139,6 +141,22 @@ class Employee extends Model implements TranslatableContract, HasMedia
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * The mail accounts this employee is responsible for (their own and shared ones).
+     */
+    public function accounts(): HasMany
+    {
+        return $this->hasMany(Account::class, 'employee_id')->orderBy('type')->orderBy('id');
+    }
+
+    /**
+     * Where an invitation goes when the admin gives no address: the first personal mail account.
+     */
+    public function defaultInviteEmail(): ?string
+    {
+        return $this->accounts()->where('type', AccountType::PERSONAL)->value('email');
     }
 
     public function socialLinks(): HasMany
