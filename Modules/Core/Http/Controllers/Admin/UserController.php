@@ -68,7 +68,7 @@ class UserController extends Controller
         DB::transaction(function () use ($data): void {
             $user = User::create(collect($data)->except('roles')->all());
             $user->forceFill(['email_verified_at' => now()])->save();
-            $user->syncRoles($data['roles']);
+            $user->syncRoles(Role::query()->where('guard_name', 'web')->whereIn('name', $data['roles'])->get());
         });
 
         return to_route('users.index')->with('success', __('User saved successfully.'));
@@ -101,7 +101,7 @@ class UserController extends Controller
 
         DB::transaction(function () use ($user, $data): void {
             $user->update(collect($data)->except('roles')->all());
-            $user->syncRoles($data['roles']);
+            $user->syncRoles(Role::query()->where('guard_name', 'web')->whereIn('name', $data['roles'])->get());
         });
 
         return to_route('users.index')->with('success', __('User updated successfully.'));

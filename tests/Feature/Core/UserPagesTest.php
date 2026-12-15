@@ -81,6 +81,44 @@ class UserPagesTest extends DatabaseTestCase
         $this->assertFalse($companyAdmin->fresh()->isSuperAdmin());
     }
 
+    /**
+     * MySQL compares role names without case: `super admin` must not slip past the policy as a
+     * different name and then match the Super Admin role.
+     */
+    public function test_company_admin_cannot_assign_super_admin_in_another_case(): void
+    {
+        $companyAdmin = $this->userWithRole(UserRole::COMPANY_ADMIN);
+
+        foreach (['super admin', 'SUPER ADMIN'] as $i => $name) {
+            $this->actingAs($companyAdmin)
+                ->post($this->siteUrl('/ar/admin/users'), [
+                    'name' => 'Intruder',
+                    'email' => "intruder{$i}@example.com",
+                    'password' => 'Strong-pass-2026',
+                    'status' => UserStatus::ACTIVE->value,
+                    'locale' => 'ar',
+                    'roles' => [$name],
+                ])
+                ->assertSessionHasErrors();
+
+            $this->assertDatabaseMissing('users', ['email' => "intruder{$i}@example.com"]);
+
+            $this->actingAs($companyAdmin)
+                ->put($this->siteUrl("/ar/admin/users/{$companyAdmin->id}"), [
+                    'name' => $companyAdmin->name,
+                    'email' => $companyAdmin->email,
+                    'status' => UserStatus::ACTIVE->value,
+                    'locale' => 'ar',
+                    'roles' => [$name],
+                ])
+                ->assertSessionHasErrors();
+
+            $this->assertFalse($companyAdmin->fresh()->isSuperAdmin());
+        }
+
+        $this->assertSame(1, User::role(UserRole::SUPER_ADMIN->value)->count());
+    }
+
     public function test_company_admin_cannot_edit_a_super_admin(): void
     {
         $companyAdmin = $this->userWithRole(UserRole::COMPANY_ADMIN);

@@ -49,7 +49,8 @@ class UserRequest extends FormRequest
             'status' => ['required', new Enum(UserStatus::class)],
             'locale' => ['required', Rule::in(array_keys(config('app.locales')))],
             'roles' => ['required', 'array', 'min:1'],
-            'roles.*' => ['bail', 'string', 'distinct', Rule::exists((new Role)->getTable(), 'name')->where('guard_name', 'web')],
+            // Rule::in compares the exact stored name: MySQL's `exists` ignores case ("super admin").
+            'roles.*' => ['bail', 'string', 'distinct', Rule::in(Role::query()->where('guard_name', 'web')->pluck('name')->all())],
         ];
     }
 
