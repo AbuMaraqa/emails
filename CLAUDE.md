@@ -67,6 +67,9 @@ answers `unsupported`). Next: phase 6, the Signature module.
   whether it waits as a `ProfileRequest` (one pending per employee, approve/reject on the model) or applies at once.
 - Never run `migrate:fresh` or `--env=testing` on the dev database (there is no `.env.testing`): `php artisan
   migrate`, then `php artisan db:seed` (additive) for new permissions.
+- Forms: `const form = useAppForm('post', route(...), {...})` + `<AppForm :form="form" @submit="form.submit()">`, every control with `name="its.key"` (no `:error`); what else the server needs goes in `form.transform` in setup. `FormsUseAppFormTest` enforces it.
+- Live checks are Precognition on the route's own FormRequest (`live` middleware on `admin` and `me`): an `after()` hook adds an error only where `isChecking('field')` (`ChecksLiveFields`); sign-in, passwords and codes use plain `useForm`.
+- File fields: rules in a constant, sent as `UploadLimits::from(...)`, given to `<ImageUpload :limits>`. Add a new `*.store/update` route to `PrecognitionTest::forms()`.
 - Page names are module-first: `Core/Users/Index` → `Modules/Core/resources/js/Pages/Users/Index.vue`.
 
 ## Local
