@@ -3,8 +3,10 @@
 namespace Tests\Feature\Core;
 
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
+use Modules\Core\Enums\UserStatus;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\DatabaseTestCase;
@@ -65,6 +67,25 @@ class SeedersTest extends DatabaseTestCase
         Artisan::call('db:seed', ['--force' => true]);
 
         $this->assertSame($before, $counts());
+    }
+
+    /**
+     * Seeding again on a live platform must not undo what was changed since: the admin's new
+     * password, a switched-off account or another role stay as they are.
+     */
+    public function test_seeding_again_leaves_an_existing_admin_alone(): void
+    {
+        $admin = User::where('email', config('admin.email'))->firstOrFail();
+        $admin->forceFill(['password' => 'Changed-later-2026', 'status' => UserStatus::INACTIVE, 'name' => 'Renamed'])->save();
+        $admin->syncRoles([UserRole::COMPANY_ADMIN->value]);
+
+        Artisan::call('db:seed', ['--force' => true]);
+
+        $admin = $admin->fresh();
+        $this->assertTrue(Hash::check('Changed-later-2026', $admin->password));
+        $this->assertSame(UserStatus::INACTIVE, $admin->status);
+        $this->assertSame('Renamed', $admin->name);
+        $this->assertSame([UserRole::COMPANY_ADMIN->value], $admin->getRoleNames()->all());
     }
 
     public function test_admin_seeder_refuses_an_empty_password(): void

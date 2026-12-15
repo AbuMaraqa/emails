@@ -13,7 +13,7 @@ use Spatie\Permission\PermissionRegistrar;
 /**
  * The platform's first account: a Super Admin, from ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD in .env
  * (config/admin.php). There is no default password: while ADMIN_PASSWORD is empty nothing is created.
- * Run again to reset that account's name and password.
+ * Created once: when the account exists, its name, password, status and role are left as they are.
  */
 class AdminSeeder extends Seeder
 {
@@ -25,18 +25,25 @@ class AdminSeeder extends Seeder
         $password = (string) config('admin.password');
         $email = Str::lower(trim((string) config('admin.email')));
 
+        if ($email !== '' && User::query()->where('email', $email)->exists()) {
+            $this->command?->info("Admin account already exists: {$email}");
+
+            return;
+        }
+
         if ($password === '' || $email === '') {
             $this->command?->warn('ADMIN_EMAIL or ADMIN_PASSWORD is empty in .env: no admin account was created.');
 
             return;
         }
 
-        $user = User::query()->updateOrCreate(['email' => $email], [
+        $user = User::query()->create([
+            'email' => $email,
             'name' => config('admin.name'),
             'password' => Hash::make($password),
             'status' => UserStatus::ACTIVE,
         ]);
-        $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()])->save();
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         $user->syncRoles([UserRole::SUPER_ADMIN->value]);
 
