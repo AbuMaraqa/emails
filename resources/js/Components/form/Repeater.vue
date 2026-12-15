@@ -205,7 +205,7 @@ onBeforeUnmount(() => sortable?.destroy());
         </div>
 
         <p v-if="!model.length && emptyText" class="rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm text-muted">{{ emptyText }}</p>
-        <p v-if="listError" class="mt-1 text-sm text-danger" :role="summarised ? undefined : 'alert'">{{ listError }}</p>
+        <p v-if="listError" class="mt-1 text-sm text-danger dark:text-error-400" :role="summarised ? undefined : 'alert'">{{ listError }}</p>
 
         <Button v-if="max === undefined || model.length < max" class="mt-3" size="sm" @click="add"><Plus class="size-4" />{{ addLabel ?? t('Add') }}</Button>
     </div>

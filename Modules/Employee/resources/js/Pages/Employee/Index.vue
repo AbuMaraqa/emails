@@ -13,6 +13,7 @@ import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
 import { deletedFilter, showsDeleted } from '@/lib/deletedRecords';
+import type { FileLimits } from '@/lib/fileLimits';
 import { can, t } from '@/lib/i18n';
 import { CircleCheck, Download, MinusSmall, Pencil, Restore, Trash2, Upload, UserRound } from '@/lib/icons';
 import { openedCompany } from '@/lib/openedCompany';
@@ -54,6 +55,7 @@ const props = defineProps<{
     importResult: ImportResult | null;
     csvColumns: string[];
     csvMaxRows: number;
+    csvLimits: FileLimits;
 }>();
 
 const company = openedCompany();
@@ -125,7 +127,7 @@ async function remove(row: Row): Promise<void> {
     </PageHeader>
 
     <ImportResultCard v-if="importResult" :key="JSON.stringify(importResult)" :result="importResult" />
-    <ImportDialog v-model:open="importOpen" :columns="csvColumns" :max-rows="csvMaxRows" :company="company" />
+    <ImportDialog v-model:open="importOpen" :columns="csvColumns" :max-rows="csvMaxRows" :company="company" :file-limits="csvLimits" />
 
     <DataTable
         ref="dataTable"

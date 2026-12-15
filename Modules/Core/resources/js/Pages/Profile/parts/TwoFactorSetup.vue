@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Button from '@/Components/ui/Button.vue';
 import { t } from '@/lib/i18n';
@@ -23,9 +24,9 @@ function submit(): void {
         <p v-if="secretKey" class="text-sm text-muted">
             {{ t('Setup key') }}: <code class="break-all text-ink" dir="ltr">{{ secretKey }}</code>
         </p>
-        <form class="flex flex-wrap items-start gap-2" @submit.prevent="submit">
-            <TextInput v-model="form.code" class="min-w-40" dir="ltr" required autocomplete="one-time-code" :placeholder="t('Code')" :error="form.errors.code" />
+        <AppForm :form="form" :warn-unsaved="false" class="space-y-3" @submit="submit">
+            <TextInput v-model="form.code" name="code" :label="t('Code')" dir="ltr" required autocomplete="one-time-code" />
             <Button type="submit" variant="primary" :loading="form.processing">{{ t('Confirm') }}</Button>
-        </form>
+        </AppForm>
     </div>
 </template>

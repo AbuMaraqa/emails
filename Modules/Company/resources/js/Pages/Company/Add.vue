@@ -1,19 +1,20 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
-
+import AppForm from '@/Components/form/AppForm.vue';
 import FormActions from '@/Components/form/FormActions.vue';
 import type { Option } from '@/Components/form/SelectInput.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
+import { useAppForm } from '@/lib/useAppForm';
 
 import CompanyFields, { type CompanyForm, type CompanyTranslation, type LocaleInfo } from './CompanyFields.vue';
 
 defineOptions({ layout: AdminLayout });
-const props = defineProps<{ statusOptions: Option[]; locales: LocaleInfo[] }>();
+const props = defineProps<{ statusOptions: Option[]; locales: LocaleInfo[]; imageLimits: FileLimits }>();
 
-const form = useForm<CompanyForm>({
+const form = useAppForm<CompanyForm>('post', route('companies.store'), {
     slug: '',
     translations: Object.fromEntries(
         props.locales.map((locale): [string, CompanyTranslation] => [locale.code, { name: '', legal_name: '', address: '', description: '' }]),
@@ -31,14 +32,14 @@ const form = useForm<CompanyForm>({
 });
 
 function submit(): void {
-    form.post(route('companies.store'), { forceFormData: true });
+    form.submit({ forceFormData: true });
 }
 </script>
 
 <template>
     <PageHeader :title="t('Add Company')" :parents="[{ title: t('Companies List'), href: route('companies.index') }]" />
-    <form @submit.prevent="submit">
-        <CompanyFields :form="form" :locales="locales" :status-options="statusOptions" />
+    <AppForm :form="form" @submit="submit">
+        <CompanyFields :form="form" :locales="locales" :image-limits="imageLimits" :status-options="statusOptions" />
         <FormActions :processing="form.processing" :cancel-href="route('companies.index')" :submit-label="t('Add Company')" />
-    </form>
+    </AppForm>
 </template>

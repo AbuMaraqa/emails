@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
@@ -9,6 +9,7 @@ import Modal from '@/Components/ui/Modal.vue';
 import { t } from '@/lib/i18n';
 import { Letter } from '@/lib/icons';
 import { route } from '@/lib/route';
+import { useAppForm } from '@/lib/useAppForm';
 
 /**
  * The employee's sign-in to their own area. Inviting e-mails them a link to choose a password;
@@ -17,10 +18,10 @@ import { route } from '@/lib/route';
 const props = defineProps<{ employeeId: number; account: { email: string } | null; defaultEmail?: string | null }>();
 
 const open = ref(false);
-const form = useForm<{ email: string }>({ email: props.account?.email ?? props.defaultEmail ?? '' });
+const form = useAppForm<{ email: string }>('post', route('employees.invite', props.employeeId), { email: props.account?.email ?? props.defaultEmail ?? '' });
 
 function submit(): void {
-    form.post(route('employees.invite', props.employeeId), {
+    form.submit({
         preserveScroll: true,
         onSuccess: () => (open.value = false),
     });
@@ -39,9 +40,10 @@ function submit(): void {
         </div>
 
         <Modal v-model:open="open" :title="t('Invite to the employee area')" :description="t('We e-mail the employee a link to choose a password.')">
-            <form class="grid gap-4" @submit.prevent="submit">
+            <AppForm :form="form" class="grid gap-4" @submit="submit">
                 <TextInput
                     v-model="form.email"
+                    name="email"
                     :label="t('Email')"
                     type="email"
                     dir="ltr"
@@ -49,13 +51,12 @@ function submit(): void {
                     autocomplete="off"
                     :disabled="!!account"
                     :hint="account ? t('The invitation goes to the address the employee already signs in with.') : t('Use the employee\'s own mailbox, not a shared one.')"
-                    :error="form.errors.email"
                 />
                 <div class="flex justify-end gap-2 border-t border-line pt-4">
                     <Button @click="open = false">{{ t('Cancel') }}</Button>
                     <Button variant="primary" type="submit" :loading="form.processing">{{ t('Send the invitation') }}</Button>
                 </div>
-            </form>
+            </AppForm>
         </Modal>
     </Card>
 </template>

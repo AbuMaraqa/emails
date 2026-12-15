@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import FormActions from '@/Components/form/FormActions.vue';
 import type { ExistingImage } from '@/Components/form/ImageUpload.vue';
 import type { Option } from '@/Components/form/SelectInput.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
+import { useAppForm } from '@/lib/useAppForm';
 
 import EmployeeFields, { type EmployeeForm, type EmployeeTranslation, type LocaleInfo, type SocialLinkForm } from './EmployeeFields.vue';
 import EmployeeAccountsCard from './parts/EmployeeAccountsCard.vue';
@@ -38,9 +40,10 @@ const props = defineProps<{
     statusOptions: Option[];
     platformOptions: Option[];
     locales: LocaleInfo[];
+    photoLimits: FileLimits;
 }>();
 
-const form = useForm<EmployeeForm & { _method: 'put' }>({
+const form = useAppForm<EmployeeForm & { _method: 'put' }>('post', route('employees.update', props.employee.id), {
     _method: 'put',
     translations: props.employee.translations,
     department_id: props.employee.department_id,
@@ -60,24 +63,25 @@ watch(removedPhoto, (ids) => (form.remove_photo = ids.length > 0));
 
 // The photo goes as multipart: PUT is sent as POST with `_method`.
 function submit(): void {
-    form.post(route('employees.update', props.employee.id), { forceFormData: true });
+    form.submit({ forceFormData: true });
 }
 </script>
 
 <template>
     <PageHeader :title="t('Edit Employee')" :description="employee.name" :parents="[{ title: t('Employees List'), href: route('employees.index') }]" />
-    <form @submit.prevent="submit">
+    <AppForm :form="form" @submit="submit">
         <EmployeeFields
             v-model:removed-photo="removedPhoto"
             :form="form"
             :locales="locales"
             :photo="photo"
+            :photo-limits="photoLimits"
             :department-options="departmentOptions"
             :status-options="statusOptions"
             :platform-options="platformOptions"
         />
         <FormActions :processing="form.processing" :cancel-href="route('employees.index')" :submit-label="t('Update')" />
-    </form>
+    </AppForm>
 
     <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
         <EmployeeAccountsCard :accounts="accounts" />

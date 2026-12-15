@@ -40,21 +40,21 @@ const address = computed(() => {
             <div class="grid gap-4 md:grid-cols-2">
                 <TextInput
                     v-model="form.local_part"
+                    name="local_part"
                     :label="t('Mail address')"
                     required
                     dir="ltr"
                     placeholder="name"
                     :maxlength="64"
                     :hint="t('The part before @. Small English letters, numbers, dots, dashes and underscores.')"
-                    :error="form.errors.local_part"
                 />
                 <SelectInput
                     v-model="form.domain_id"
+                    name="domain_id"
                     :label="t('Domain')"
                     :options="domainOptions"
                     :placeholder="t('Choose a domain')"
                     required
-                    :error="form.errors.domain_id"
                 />
                 <p class="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm md:col-span-2">
                     <span class="text-muted">{{ t('Full address') }}:</span>
@@ -63,29 +63,29 @@ const address = computed(() => {
                 </p>
                 <SelectInput
                     v-model="form.employee_id"
+                    name="employee_id"
                     :label="t('Employee')"
                     :options="employeeOptions"
                     :placeholder="t('No employee')"
                     :hint="t('The employee who owns the mailbox, or who is responsible for a shared one.')"
-                    :error="form.errors.employee_id"
                 />
                 <TextInput
                     v-model="form.quota_mb"
+                    name="quota_mb"
                     :label="t('Quota (MB)')"
                     type="number"
                     dir="ltr"
                     min="1"
                     :max="maxQuotaMb"
                     :hint="t('Leave empty if you do not know it.')"
-                    :error="form.errors.quota_mb"
                 />
             </div>
         </Card>
 
         <Card :title="t('Status')">
             <div class="grid gap-4">
-                <SelectInput v-model="form.type" :label="t('Type')" :options="typeOptions" required :error="form.errors.type" />
-                <SelectInput v-model="form.status" :label="t('Status')" :options="statusOptions" required :error="form.errors.status" />
+                <SelectInput v-model="form.type" name="type" :label="t('Type')" :options="typeOptions" required />
+                <SelectInput v-model="form.status" name="status" :label="t('Status')" :options="statusOptions" required />
                 <p class="text-sm text-muted">{{ t('This is a record only. Saving it changes nothing on the mail server.') }}</p>
             </div>
         </Card>

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { InertiaForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
 
 import MultiSelect from '@/Components/form/MultiSelect.vue';
 import SelectInput, { type Option } from '@/Components/form/SelectInput.vue';
@@ -21,7 +20,7 @@ export interface UserForm {
     companies: number[];
 }
 
-const props = defineProps<{
+defineProps<{
     form: InertiaForm<UserForm>;
     roleOptions: Option[];
     statusOptions: Option[];
@@ -31,13 +30,6 @@ const props = defineProps<{
     /** The account also works in companies the signed-in admin does not manage: only the companies change here. */
     locked?: boolean;
 }>();
-
-/** The list's own error, or the first one about a single company in it. */
-const companiesError = computed(() => {
-    const errors = props.form.errors as Record<string, string | undefined>;
-
-    return errors.companies ?? Object.entries(errors).find(([key]) => key.startsWith('companies.'))?.[1];
-});
 </script>
 
 <template>
@@ -48,26 +40,26 @@ const companiesError = computed(() => {
                 <span>{{ t('This person also works in other companies. You can only add or remove your companies here. Ask a Super Admin to change the rest.') }}</span>
             </p>
             <div class="grid gap-4 md:grid-cols-2">
-                <TextInput v-model="form.name" :label="t('Name')" required :disabled="locked" :maxlength="255" :error="form.errors.name" />
-                <TextInput v-model="form.email" :label="t('Email')" type="email" dir="ltr" required :disabled="locked" :maxlength="255" autocomplete="off" :error="form.errors.email" />
+                <TextInput v-model="form.name" name="name" :label="t('Name')" required :disabled="locked" :maxlength="255" />
+                <TextInput v-model="form.email" name="email" :label="t('Email')" type="email" dir="ltr" required :disabled="locked" :maxlength="255" autocomplete="off" />
                 <TextInput
                     v-if="!editing"
                     v-model="form.password"
+                    name="password"
                     :label="t('Password')"
                     type="password"
                     dir="ltr"
                     required
                     autocomplete="new-password"
-                    :error="form.errors.password"
                 />
-                <SelectInput v-model="form.locale" :label="t('Language')" :options="localeOptions" required :disabled="locked" :error="form.errors.locale" />
-                <SelectInput v-model="form.status" :label="t('Status')" :options="statusOptions" required :disabled="locked" :error="form.errors.status" />
+                <SelectInput v-model="form.locale" name="locale" :label="t('Language')" :options="localeOptions" required :disabled="locked" />
+                <SelectInput v-model="form.status" name="status" :label="t('Status')" :options="statusOptions" required :disabled="locked" />
             </div>
         </Card>
 
         <div class="grid content-start gap-4">
             <Card :title="t('Role')">
-                <SelectInput v-model="form.role" :options="roleOptions" required :disabled="locked" :placeholder="t('Select Role')" :error="form.errors.role" />
+                <SelectInput v-model="form.role" name="role" :options="roleOptions" required :disabled="locked" :placeholder="t('Select Role')" />
             </Card>
 
             <Card :title="t('Companies')">
@@ -75,11 +67,11 @@ const companiesError = computed(() => {
                 <MultiSelect
                     v-else
                     v-model="form.companies as (string | number)[]"
+                    name="companies"
                     :options="companyOptions"
                     :required="!locked"
                     :placeholder="t('Select companies')"
                     :hint="t('The account sees and manages only these companies.')"
-                    :error="companiesError"
                 />
             </Card>
         </div>

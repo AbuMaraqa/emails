@@ -8,6 +8,7 @@ import SelectInput, { type Option } from '@/Components/form/SelectInput.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Card from '@/Components/ui/Card.vue';
 import Tabs from '@/Components/ui/Tabs.vue';
+import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 
 export interface EmployeeTranslation {
@@ -49,6 +50,7 @@ const props = defineProps<{
     statusOptions: Option[];
     platformOptions: Option[];
     photo?: ExistingImage[];
+    photoLimits: FileLimits;
 }>();
 
 /** In a variable: vue-tsc misreads https:// inside a slot as a comment. */
@@ -74,10 +76,10 @@ const tabs = computed(() =>
                 <Tabs :tabs="tabs">
                     <template v-for="locale in locales" :key="locale.code" #[locale.code]>
                         <div class="grid gap-4 md:grid-cols-2" :dir="locale.dir">
-                            <TextInput v-model="form.translations[locale.code].first_name" :label="t('First name')" required :maxlength="255" :error="errors[`translations.${locale.code}.first_name`]" />
-                            <TextInput v-model="form.translations[locale.code].last_name" :label="t('Last name')" required :maxlength="255" :error="errors[`translations.${locale.code}.last_name`]" />
-                            <TextInput v-model="form.translations[locale.code].job_title" :label="t('Job title')" :maxlength="255" :error="errors[`translations.${locale.code}.job_title`]" />
-                            <TextInput v-model="form.translations[locale.code].work_location" :label="t('Work location')" :maxlength="255" :error="errors[`translations.${locale.code}.work_location`]" />
+                            <TextInput v-model="form.translations[locale.code].first_name" :name="`translations.${locale.code}.first_name`" :label="t('First name')" required :maxlength="255" />
+                            <TextInput v-model="form.translations[locale.code].last_name" :name="`translations.${locale.code}.last_name`" :label="t('Last name')" required :maxlength="255" />
+                            <TextInput v-model="form.translations[locale.code].job_title" :name="`translations.${locale.code}.job_title`" :label="t('Job title')" :maxlength="255" />
+                            <TextInput v-model="form.translations[locale.code].work_location" :name="`translations.${locale.code}.work_location`" :label="t('Work location')" :maxlength="255" />
                         </div>
                     </template>
                 </Tabs>
@@ -85,19 +87,19 @@ const tabs = computed(() =>
 
             <Card :title="t('Contact')">
                 <div class="grid gap-4 md:grid-cols-2">
-                    <TextInput v-model="form.work_phone" :label="t('Work phone')" type="tel" dir="ltr" :maxlength="20" :error="form.errors.work_phone" />
-                    <TextInput v-model="form.mobile_phone" :label="t('Mobile phone')" type="tel" dir="ltr" :maxlength="20" :error="form.errors.mobile_phone" />
-                    <TextInput v-model="form.extension" :label="t('Extension')" dir="ltr" :maxlength="10" :error="form.errors.extension" />
-                    <TextInput v-model="form.website" :label="t('Website')" type="url" dir="ltr" placeholder="https://" :maxlength="255" :error="form.errors.website" />
+                    <TextInput v-model="form.work_phone" name="work_phone" :label="t('Work phone')" type="tel" dir="ltr" :maxlength="20" />
+                    <TextInput v-model="form.mobile_phone" name="mobile_phone" :label="t('Mobile phone')" type="tel" dir="ltr" :maxlength="20" />
+                    <TextInput v-model="form.extension" name="extension" :label="t('Extension')" dir="ltr" :maxlength="10" />
+                    <TextInput v-model="form.website" name="website" :label="t('Website')" type="url" dir="ltr" placeholder="https://" :maxlength="255" />
                 </div>
             </Card>
 
             <Card :title="t('Links')" :description="t('Full links that start with https://.')">
-                <Repeater v-model="form.social_links" name="social_links" :errors="errors" :new-item="() => ({ platform: 1, url: '' })" :add-label="t('Add link')" :empty-text="t('No links yet.')" :max="10">
-                    <template #item="{ item, error }">
+                <Repeater v-model="form.social_links" name="social_links" :item-label="(_, index) => t('Link :number', { number: index + 1 })" :new-item="() => ({ platform: 1, url: '' })" :add-label="t('Add link')" :empty-text="t('No links yet.')" :max="10">
+                    <template #item="{ item, field }">
                         <div class="grid gap-4 md:grid-cols-3">
-                            <SelectInput v-model="item.platform" :label="t('Platform')" :options="platformOptions" required :error="error('platform')" />
-                            <TextInput v-model="item.url" class="md:col-span-2" :label="t('Link')" type="url" dir="ltr" :placeholder="linkPlaceholder" required :maxlength="2048" :error="error('url')" />
+                            <SelectInput v-model="item.platform" :name="field('platform')" :label="t('Platform')" :options="platformOptions" required />
+                            <TextInput v-model="item.url" :name="field('url')" class="md:col-span-2" :label="t('Link')" type="url" dir="ltr" :placeholder="linkPlaceholder" required :maxlength="2048" />
                         </div>
                     </template>
                 </Repeater>
@@ -108,19 +110,20 @@ const tabs = computed(() =>
             <Card :title="t('Photo')">
                 <ImageUpload
                     v-model="form.photo"
+                    name="photo"
                     v-model:removed="removedPhoto"
                     :hint="t('A clear face photo, PNG, JPEG or WebP, up to 5 MB and at least 200 × 200 pixels. The middle square is used.')"
                     accept="image/jpeg,image/png,image/webp"
+                    :limits="photoLimits"
                     :existing="photo"
-                    :error="form.errors.photo"
                 />
             </Card>
 
             <Card :title="t('Work')">
                 <div class="grid gap-4">
-                    <TextInput v-model="form.employee_number" :label="t('Employee number')" dir="ltr" :maxlength="50" :error="form.errors.employee_number" />
-                    <SelectInput v-model="form.department_id" :label="t('Department')" :options="departmentOptions" :placeholder="t('No department')" :error="form.errors.department_id" />
-                    <SelectInput v-model="form.status" :label="t('Status')" :options="statusOptions" required :error="form.errors.status" />
+                    <TextInput v-model="form.employee_number" name="employee_number" :label="t('Employee number')" dir="ltr" :maxlength="50" />
+                    <SelectInput v-model="form.department_id" name="department_id" :label="t('Department')" :options="departmentOptions" :placeholder="t('No department')" />
+                    <SelectInput v-model="form.status" name="status" :label="t('Status')" :options="statusOptions" required />
                 </div>
             </Card>
         </div>

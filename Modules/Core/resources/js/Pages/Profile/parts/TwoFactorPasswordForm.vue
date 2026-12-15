@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Button from '@/Components/ui/Button.vue';
 import { t } from '@/lib/i18n';
@@ -16,8 +17,8 @@ function submit(): void {
 </script>
 
 <template>
-    <form class="flex flex-wrap items-start gap-2" @submit.prevent="submit">
-        <TextInput v-model="form.password" class="min-w-56 flex-1" type="password" dir="ltr" required autocomplete="current-password" :placeholder="t('Current Password')" :error="form.errors.password" />
+    <AppForm :form="form" :warn-unsaved="false" class="space-y-3" @submit="submit">
+        <TextInput v-model="form.password" name="password" :label="t('Current Password')" type="password" dir="ltr" required autocomplete="current-password" />
         <Button type="submit" :variant="danger ? 'danger' : 'primary'" :loading="form.processing">{{ label }}</Button>
-    </form>
+    </AppForm>
 </template>

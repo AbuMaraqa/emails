@@ -1,24 +1,26 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import ImageUpload, { type ExistingImage } from '@/Components/form/ImageUpload.vue';
 import SelectInput, { type Option } from '@/Components/form/SelectInput.vue';
 import TextInput from '@/Components/form/TextInput.vue';
 import Button from '@/Components/ui/Button.vue';
 import Card from '@/Components/ui/Card.vue';
+import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
+import { useAppForm } from '@/lib/useAppForm';
 
-const props = defineProps<{ name: string; locale: string; avatar: ExistingImage[]; localeOptions: Option[] }>();
+const props = defineProps<{ name: string; locale: string; avatar: ExistingImage[]; localeOptions: Option[]; avatarLimits: FileLimits }>();
 
-const form = useForm<{
+const form = useAppForm<{
     _method: 'put';
     name: string;
     locale: string;
     avatar: File | null;
     remove_avatar: boolean;
-}>({
+}>('post', route('profile.update'), {
     _method: 'put',
     name: props.name,
     locale: props.locale,
@@ -31,7 +33,7 @@ const removedAvatar = ref<(number | string)[]>([]);
 watch(removedAvatar, (ids) => (form.remove_avatar = ids.length > 0));
 
 function submit(): void {
-    form.post(route('profile.update'), {
+    form.submit({
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
@@ -44,19 +46,20 @@ function submit(): void {
 
 <template>
     <Card :title="t('Personal Information')">
-        <form class="space-y-4" @submit.prevent="submit">
-            <TextInput v-model="form.name" :label="t('Name')" required :maxlength="255" autocomplete="name" :error="form.errors.name" />
-            <SelectInput v-model="form.locale" :label="t('Language')" :options="localeOptions" required :error="form.errors.locale" />
+        <AppForm :form="form" class="space-y-4" @submit="submit">
+            <TextInput v-model="form.name" name="name" :label="t('Name')" required :maxlength="255" autocomplete="name" />
+            <SelectInput v-model="form.locale" name="locale" :label="t('Language')" :options="localeOptions" required />
             <ImageUpload
                 v-model="form.avatar"
+                name="avatar"
                 v-model:removed="removedAvatar"
                 :label="t('Avatar')"
                 :hint="t('JPEG, PNG or WebP, up to 2 MB.')"
                 accept="image/jpeg,image/png,image/webp"
+                :limits="avatarLimits"
                 :existing="avatar"
-                :error="form.errors.avatar"
             />
             <Button type="submit" variant="primary" :loading="form.processing">{{ t('Save') }}</Button>
-        </form>
+        </AppForm>
     </Card>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import IconInput from '@/Components/form/IconInput.vue';
 import AuthHeading from '@/Components/layout/AuthHeading.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
@@ -23,13 +24,13 @@ const form = useForm({ email: '' });
         {{ status }}
     </p>
 
-    <form class="space-y-5" novalidate @submit.prevent="form.post('/forgot-password')">
-        <IconInput v-model="form.email" :icon="Letter" :label="t('Email')" type="email" placeholder="name@example.com" autocomplete="username" dir="ltr" required autofocus :error="form.errors.email" />
+    <AppForm :form="form" :warn-unsaved="false" class="space-y-5" @submit="form.post('/forgot-password')">
+        <IconInput v-model="form.email" name="email" :icon="Letter" :label="t('Email')" type="email" placeholder="name@example.com" autocomplete="username" dir="ltr" required autofocus />
         <button type="submit" :class="buttonClasses({ variant: 'primary', class: 'h-12 w-full rounded-xl text-[0.9375rem] font-semibold shadow-[0_12px_24px_-12px] shadow-brand-500/60' })" :disabled="form.processing" :aria-busy="form.processing">
             <span v-if="form.processing" class="size-4 animate-spin rounded-full border-2 border-current border-e-transparent" aria-hidden="true" />
             {{ t('Send reset link') }}
         </button>
-    </form>
+    </AppForm>
 
     <Link href="/login" class="mt-8 flex items-center justify-center gap-1.5 text-sm font-semibold text-brand-600 hover:text-brand-700 hover:underline hover:underline-offset-4 dark:text-brand-400 dark:hover:text-brand-300">
         <ChevronRight class="size-4 ltr:rotate-180" aria-hidden="true" />

@@ -13,8 +13,8 @@ defineProps<{ form: InertiaForm<SettingsForm>; colorPresets: string[] }>();
 
 <template>
     <Card :title="t('Panel appearance')" :description="t('The color of buttons, links and the selected menu item in this panel.')">
-        <p class="mb-2 text-sm font-medium text-ink">{{ t('Panel color') }}</p>
-        <div class="mb-3 flex flex-wrap gap-2">
+        <ColorInput v-model="form.panel_color" name="panel_color" :label="t('Panel color')" :hint="t('Pick a dark enough color: buttons keep white text.')" />
+        <div class="mt-3 flex flex-wrap gap-2">
             <button
                 v-for="preset in colorPresets"
                 :key="preset"
@@ -29,6 +29,5 @@ defineProps<{ form: InertiaForm<SettingsForm>; colorPresets: string[] }>();
                 <Check v-if="form.panel_color.toLowerCase() === preset.toLowerCase()" class="size-4" />
             </button>
         </div>
-        <ColorInput v-model="form.panel_color" :error="form.errors.panel_color" :hint="t('Pick a dark enough color: buttons keep white text.')" />
     </Card>
 </template>

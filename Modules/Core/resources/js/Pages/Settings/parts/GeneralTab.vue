@@ -16,14 +16,14 @@ defineProps<{ form: InertiaForm<SettingsForm>; colorPresets: string[]; localeOpt
     <div class="grid gap-4 lg:grid-cols-2">
         <Card :title="t('General Site Info')">
             <div class="space-y-4">
-                <TextInput v-model="form.site_name" :label="t('Site Name')" required :maxlength="255" :error="form.errors.site_name" />
+                <TextInput v-model="form.site_name" name="site_name" :label="t('Site Name')" required :maxlength="255" />
                 <SelectInput
                     v-model="form.default_locale"
+                    name="default_locale"
                     :label="t('Default language')"
                     :hint="t('Opens for visitors who have not chosen a language yet.')"
                     :options="localeOptions"
                     required
-                    :error="form.errors.default_locale"
                 />
             </div>
         </Card>

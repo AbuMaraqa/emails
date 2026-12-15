@@ -43,7 +43,7 @@ const tabs = computed(() =>
             <Tabs :tabs="tabs">
                 <template v-for="locale in locales" :key="locale.code" #[locale.code]>
                     <div class="grid gap-4" :dir="locale.dir">
-                        <TextInput v-model="form.translations[locale.code].name" :label="t('Name')" required :maxlength="255" :error="errors[`translations.${locale.code}.name`]" />
+                        <TextInput v-model="form.translations[locale.code].name" :name="`translations.${locale.code}.name`" :label="t('Name')" required :maxlength="255" />
                     </div>
                 </template>
             </Tabs>
@@ -51,8 +51,8 @@ const tabs = computed(() =>
 
         <Card :title="t('Status')">
             <div class="grid gap-4">
-                <SelectInput v-model="form.status" :label="t('Status')" :options="statusOptions" required :error="form.errors.status" />
-                <TextInput v-model="form.sort_order" :label="t('Order')" type="number" min="0" max="65535" dir="ltr" :hint="t('Smaller numbers come first.')" :error="form.errors.sort_order" />
+                <SelectInput v-model="form.status" name="status" :label="t('Status')" :options="statusOptions" required />
+                <TextInput v-model="form.sort_order" name="sort_order" :label="t('Order')" type="number" min="0" max="65535" dir="ltr" :hint="t('Smaller numbers come first.')" />
             </div>
         </Card>
     </div>

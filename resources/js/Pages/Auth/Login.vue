@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import IconInput from '@/Components/form/IconInput.vue';
 import AuthHeading from '@/Components/layout/AuthHeading.vue';
 import GuestLayout from '@/Layouts/GuestLayout.vue';
@@ -27,9 +28,9 @@ function submit(): void {
         {{ status }}
     </p>
 
-    <form class="space-y-5" novalidate @submit.prevent="submit">
-        <IconInput v-model="form.email" :icon="Letter" :label="t('Email')" type="email" placeholder="name@example.com" autocomplete="username" dir="ltr" required autofocus :error="form.errors.email" />
-        <IconInput v-model="form.password" :icon="LockPassword" :label="t('Password')" type="password" placeholder="••••••••" autocomplete="current-password" dir="ltr" required :error="form.errors.password" />
+    <AppForm :form="form" :warn-unsaved="false" class="space-y-5" @submit="submit">
+        <IconInput v-model="form.email" name="email" :icon="Letter" :label="t('Email')" type="email" placeholder="name@example.com" autocomplete="username" dir="ltr" required autofocus />
+        <IconInput v-model="form.password" name="password" :icon="LockPassword" :label="t('Password')" type="password" placeholder="••••••••" autocomplete="current-password" dir="ltr" required />
 
         <div class="flex flex-wrap items-center justify-between gap-3">
             <label class="flex cursor-pointer items-center gap-2.5 text-sm text-gray-700 select-none dark:text-gray-300">
@@ -46,7 +47,7 @@ function submit(): void {
             {{ t('Log in') }}
             <ChevronLeft v-if="!form.processing" class="size-4 transition-transform group-hover:-translate-x-0.5 ltr:rotate-180 ltr:group-hover:translate-x-0.5" aria-hidden="true" />
         </button>
-    </form>
+    </AppForm>
 
     <p class="mt-8 flex items-center justify-center gap-2 border-t border-gray-100 pt-6 text-xs text-gray-400 dark:border-gray-800 dark:text-gray-500">
         <ShieldKeyhole class="size-4" aria-hidden="true" />

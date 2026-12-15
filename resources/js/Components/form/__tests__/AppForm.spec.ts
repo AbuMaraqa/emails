@@ -178,7 +178,7 @@ describe('AppForm', () => {
         await refuse(form, { status: 'A', 'companies.0': 'B', color: 'C', active: 'D', logo: 'E' });
         // A field with no label of its own takes the title of its card.
         expect(lines(wrapper)).toEqual(['Status: A', 'Companies: B', 'Color: C', 'Active: D', 'Logo: E']);
-        expect(wrapper.findAll('[data-field] p').map((message) => message.text())).toEqual(['A', 'B', 'C', 'D', 'E']);
+        expect(wrapper.findAll('p.text-danger').map((message) => message.text())).toEqual(['A', 'B', 'C', 'D', 'E']);
 
         const targets = ['select', 'input[role="combobox"]', 'input[type="text"][dir="ltr"]', '[role="switch"]', 'input[type="file"]'];
         for (const [index, target] of targets.entries()) {

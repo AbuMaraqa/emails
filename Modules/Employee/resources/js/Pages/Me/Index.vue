@@ -7,6 +7,7 @@ import type { Option } from '@/Components/form/SelectInput.vue';
 import Badge from '@/Components/ui/Badge.vue';
 import Card from '@/Components/ui/Card.vue';
 import EmployeeLayout from '@/Layouts/EmployeeLayout.vue';
+import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 import { Buildings, ExternalLink, Letter, Phone, Smartphone, UserRound } from '@/lib/icons';
 
@@ -47,6 +48,7 @@ const props = defineProps<{
     approvalRequired: boolean;
     lastRequest: LastRequest | null;
     platformOptions: Option[];
+    photoLimits: FileLimits;
 }>();
 
 /** AccountStatus: 1 active, 2 suspended, 9 deleted on the server, 0 pending. */
@@ -141,6 +143,6 @@ const contacts = computed(() =>
             </ul>
         </Card>
 
-        <ProfileForm :values="form" :proposed-photo="proposedPhoto" :approval-required="approvalRequired" :last-request="lastRequest" :platform-options="platformOptions" />
+        <ProfileForm :values="form" :proposed-photo="proposedPhoto" :approval-required="approvalRequired" :last-request="lastRequest" :platform-options="platformOptions" :photo-limits="photoLimits" />
     </div>
 </template>

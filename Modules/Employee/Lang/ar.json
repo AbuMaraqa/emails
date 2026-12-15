@@ -170,5 +170,7 @@
     "My mail accounts": "حسابات بريدي",
     "No mail accounts are linked to this employee yet.": "لا توجد حسابات بريد مرتبطة بهذا الموظف بعد.",
     "No mail accounts are linked to you yet.": "لا توجد حسابات بريد مرتبطة بك بعد.",
-    "Write the employee's e-mail. They have no personal mail account yet.": "اكتب بريد الموظف، فليس له حساب بريد شخصي بعد."
+    "Write the employee's e-mail. They have no personal mail account yet.": "اكتب بريد الموظف، فليس له حساب بريد شخصي بعد.",
+
+    "Link :number": "الرابط :number"
 }

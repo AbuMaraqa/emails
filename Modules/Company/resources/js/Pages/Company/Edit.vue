@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
+import AppForm from '@/Components/form/AppForm.vue';
 import FormActions from '@/Components/form/FormActions.vue';
 import type { ExistingImage } from '@/Components/form/ImageUpload.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
+import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
+import { useAppForm } from '@/lib/useAppForm';
 
 import CompanyFields, { type CompanyForm, type CompanyTranslation, type LocaleInfo } from './CompanyFields.vue';
 
@@ -27,9 +29,10 @@ const props = defineProps<{
     logo: ExistingImage[];
     favicon: ExistingImage[];
     locales: LocaleInfo[];
+    imageLimits: FileLimits;
 }>();
 
-const form = useForm<CompanyForm & { _method: 'put' }>({
+const form = useAppForm<CompanyForm & { _method: 'put' }>('post', route('companies.update', props.company.id), {
     _method: 'put',
     slug: props.company.slug,
     translations: props.company.translations,
@@ -52,14 +55,14 @@ watch(removedFavicon, (ids) => (form.remove_favicon = ids.length > 0));
 
 // The files go as multipart: PUT is sent as POST with `_method`.
 function submit(): void {
-    form.post(route('companies.update', props.company.id), { forceFormData: true });
+    form.submit({ forceFormData: true });
 }
 </script>
 
 <template>
     <PageHeader :title="t('Edit Company')" :parents="[{ title: t('Companies List'), href: route('companies.index') }]" />
-    <form @submit.prevent="submit">
-        <CompanyFields v-model:removed-logo="removedLogo" v-model:removed-favicon="removedFavicon" :form="form" :locales="locales" :logo="logo" :favicon="favicon" />
+    <AppForm :form="form" @submit="submit">
+        <CompanyFields v-model:removed-logo="removedLogo" v-model:removed-favicon="removedFavicon" :form="form" :locales="locales" :logo="logo" :favicon="favicon" :image-limits="imageLimits" />
         <FormActions :processing="form.processing" :cancel-href="route('companies.index')" :submit-label="t('Update')" />
-    </form>
+    </AppForm>
 </template>

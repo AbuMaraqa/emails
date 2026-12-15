@@ -26,36 +26,36 @@ defineProps<{
             <div class="grid gap-4 md:grid-cols-2">
                 <TextInput
                     v-model="form.name"
+                    name="name"
                     :label="t('Domain name')"
                     required
                     dir="ltr"
                     placeholder="example.com"
                     :maxlength="253"
                     :hint="t('The domain only, without http:// or www.')"
-                    :error="form.errors.name"
                 />
                 <SelectInput
                     v-model="form.company_id"
+                    name="company_id"
                     :label="t('Company')"
                     :options="companyOptions"
                     :placeholder="t('Choose a company')"
                     required
-                    :error="form.errors.company_id"
                 />
                 <TextInput
                     v-model="form.dkim_selector"
+                    name="dkim_selector"
                     :label="t('DKIM selector')"
                     dir="ltr"
                     placeholder="default"
                     :maxlength="63"
                     :hint="t('The word before ._domainkey in the DKIM record. Leave empty if you do not know it yet.')"
-                    :error="form.errors.dkim_selector"
                 />
             </div>
         </Card>
 
         <Card :title="t('Status')">
-            <Toggle v-model="form.active" :label="t('Active')" :hint="t('An inactive domain is not checked every day.')" />
+            <Toggle v-model="form.active" name="active" :label="t('Active')" :hint="t('An inactive domain is not checked every day.')" />
         </Card>
     </div>
 </template>

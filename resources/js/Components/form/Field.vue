@@ -38,7 +38,7 @@ const { isChecking, summarised, onLeave, onEdit } = field;
         </label>
         <slot :invalid="!!message" :described-by="describedBy" />
         <!-- After a refused save the summary reads the errors out, once. -->
-        <p v-if="message" :id="messageId" class="mt-1 text-sm text-danger" :role="summarised ? undefined : 'alert'">{{ message }}</p>
+        <p v-if="message" :id="messageId" class="mt-1 text-sm text-danger dark:text-error-400" :role="summarised ? undefined : 'alert'">{{ message }}</p>
         <p v-else-if="hint" :id="messageId" class="mt-1 text-sm text-muted">{{ hint }}</p>
     </div>
 </template>

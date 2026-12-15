@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
-
+import AppForm from '@/Components/form/AppForm.vue';
 import FormActions from '@/Components/form/FormActions.vue';
 import type { Option } from '@/Components/form/SelectInput.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
@@ -9,6 +7,7 @@ import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { t } from '@/lib/i18n';
 import { openedCompany } from '@/lib/openedCompany';
 import { route } from '@/lib/route';
+import { useAppForm } from '@/lib/useAppForm';
 
 import CompanyNotice from '@modules/Employee/resources/js/Pages/parts/CompanyNotice.vue';
 import AccountFields, { type AccountForm } from './AccountFields.vue';
@@ -25,7 +24,7 @@ const props = defineProps<{
 }>();
 
 const company = openedCompany();
-const form = useForm<AccountForm>({
+const form = useAppForm<AccountForm>('post', route('accounts.store'), {
     local_part: '',
     domain_id: props.domainOptions.length === 1 ? Number(props.domainOptions[0].value) : null,
     employee_id: null,
@@ -33,18 +32,13 @@ const form = useForm<AccountForm>({
     status: ACCOUNT_ACTIVE,
     quota_mb: null,
 });
-
-const companyError = computed(() => (form.errors as Record<string, string | undefined>).company);
-
-function submit(): void {
-    form.transform((data) => ({ ...data, company_id: company?.id ?? null, quota_mb: data.quota_mb === '' ? null : data.quota_mb })).post(route('accounts.store'));
-}
+form.transform((data) => ({ ...data, company_id: company?.id ?? null, quota_mb: data.quota_mb === '' ? null : data.quota_mb }));
 </script>
 
 <template>
     <PageHeader :title="t('Add Mail Account')" :parents="[{ title: t('Mail Accounts List'), href: route('accounts.index') }]" />
-    <CompanyNotice :error="companyError" />
-    <form @submit.prevent="submit">
+    <CompanyNotice />
+    <AppForm :form="form" @submit="form.submit()">
         <AccountFields
             :form="form"
             :domain-options="domainOptions"
@@ -54,5 +48,5 @@ function submit(): void {
             :max-quota-mb="maxQuotaMb"
         />
         <FormActions :processing="form.processing" :cancel-href="route('accounts.index')" :submit-label="t('Add Mail Account')" />
-    </form>
+    </AppForm>
 </template>
