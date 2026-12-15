@@ -55,6 +55,24 @@ class RouteGuardTest extends DatabaseTestCase
     }
 
     /**
+     * The 403 page knows who is signed in, so it can offer to sign out instead of leaving an
+     * employee stuck on it.
+     */
+    public function test_error_page_shares_the_signed_in_user(): void
+    {
+        $employee = User::factory()->create();
+        $employee->assignRole(UserRole::EMPLOYEE->value);
+
+        $this->actingAs($employee)
+            ->get($this->siteUrl('/ar/admin'))
+            ->assertForbidden()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Errors/Error')
+                ->where('auth.user.id', $employee->id)
+                ->has('ziggy.routes.logout'));
+    }
+
+    /**
      * A custom role opens the admin too: staff is anyone whose role is not Employee.
      */
     public function test_custom_role_opens_the_admin(): void

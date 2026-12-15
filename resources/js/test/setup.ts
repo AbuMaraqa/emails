@@ -73,6 +73,7 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: () => page,
     router,
     useForm,
+    Head: defineComponent({ setup: () => () => null }),
     Link: defineComponent({
         props: { href: { type: String, default: '' } },
         setup: (props, { slots }) => () => h('a', { href: props.href }, slots.default?.()),
