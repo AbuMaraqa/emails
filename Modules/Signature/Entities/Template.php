@@ -30,8 +30,8 @@ use Spatie\Activitylog\Support\LogOptions;
 
 /**
  * A signature template: one of the built-in layouts with its settings. It belongs to one company,
- * or to every company (`company_id` null, "shared"): everyone may use a shared one and only a Super
- * Admin writes it. `layout` and `settings` are the draft; what signatures are made of is the
+ * or to every company (`company_id` null, "shared"): everyone may use a shared one that was
+ * published, and only a Super Admin writes it or sees it before that. `layout` and `settings` are the draft; what signatures are made of is the
  * published version (currentVersion), which never changes.
  *
  * BelongsToCompany does not fit an owner that may be empty, so the template has the same scope of
@@ -113,7 +113,9 @@ class Template extends Model
             }
 
             $query->where(fn (Builder $query) => $query
-                ->whereNull($column)
+                ->where(fn (Builder $query) => $query
+                    ->whereNull($column)
+                    ->when($allowed !== null, fn (Builder $query) => $query->whereNotNull($query->qualifyColumn('current_version_id'))))
                 ->orWhere(fn (Builder $query) => $query
                     ->when($allowed !== null, fn (Builder $query) => $query->whereIn($column, $allowed))
                     ->when($id !== null, fn (Builder $query) => $query->where($column, $id))));

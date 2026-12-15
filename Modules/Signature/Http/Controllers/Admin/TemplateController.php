@@ -60,7 +60,7 @@ class TemplateController extends Controller
                 )
                 ->sorts('name', 'status', 'created_at', 'updated_at', 'id')
                 ->rows(fn (Template $template) => [
-                    ...$this->row($template),
+                    ...$this->row($request->user(), $template),
                     'accounts_count' => $template->isLive() ? (int) $counts->get($template->id, 0) : 0,
                     'created_at' => $template->created_at?->format('Y-m-d H:i'),
                     'updated_at' => $template->updated_at?->format('Y-m-d H:i'),
@@ -143,16 +143,15 @@ class TemplateController extends Controller
         $user = $request->user();
         $company = $template->isShared() ? app(CurrentCompany::class)->company() : $template->company;
         $canPublish = $user->can('Signature Template Publish') && $user->can('publish', $template);
-        $content = $this->contentFor($user, $template);
+        // Who publishes a shared template is not the companies' business.
+        $showsPublisher = ! $template->isShared() || $user->isSuperAdmin();
 
         return Inertia::render('Signature/Template/Edit', [
             ...$this->formOptions(),
             'template' => [
-                ...$this->row($template),
+                ...$this->row($user, $template),
                 'company_id' => $template->company_id,
-                'layout' => $content['layout'],
-                'settings' => SignatureSettings::normalize($content['settings']),
-                'has_unpublished_changes' => $template->draftIs($content['layout'], $content['settings']) && $template->hasUnpublishedChanges(),
+                'settings' => SignatureSettings::normalize($this->contentFor($user, $template)['settings']),
                 // Said to who may delete it: then it is archived instead.
                 'is_in_use' => $user->can('delete', $template) && $template->isInUse(),
             ],
@@ -163,7 +162,7 @@ class TemplateController extends Controller
                     'layout' => $version->layout,
                     'is_current' => $version->id === $template->current_version_id,
                     'published_at' => $version->published_at?->format('Y-m-d H:i'),
-                    'published_by' => $version->publishedBy?->name,
+                    'published_by' => $showsPublisher ? $version->publishedBy?->name : null,
                 ])
                 ->all(),
             'can' => [
@@ -292,6 +291,7 @@ class TemplateController extends Controller
         $company = $request->company();
         $employee = $request->employee($company);
         $company ??= new Company;
+        $content = $template === null ? ['layout' => null, 'settings' => []] : $this->contentFor($request->user(), $template);
 
         $data = $employee === null
             ? SignatureData::sample($company)
@@ -299,8 +299,8 @@ class TemplateController extends Controller
 
         return response()->json([
             'html' => $renderer->render(
-                $request->validated('layout') ?? $template->layout,
-                SignatureSettings::fromArray($request->validated('settings') ?? $template?->settings ?? [], $company),
+                $request->validated('layout') ?? $content['layout'],
+                SignatureSettings::fromArray($request->validated('settings') ?? $content['settings'], $company),
                 $data,
                 $request->validated('locale'),
             ),
@@ -369,13 +369,15 @@ class TemplateController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function row(Template $template): array
+    private function row(User $user, Template $template): array
     {
+        $content = $this->contentFor($user, $template);
+
         return [
             'id' => $template->id,
             'name' => $template->name,
-            'layout' => $template->layout,
-            'layout_label' => collect($this->layouts())->firstWhere('value', $template->layout)['label'] ?? $template->layout,
+            'layout' => $content['layout'],
+            'layout_label' => collect($this->layouts())->firstWhere('value', $content['layout'])['label'] ?? $content['layout'],
             'company' => $template->company?->name,
             'is_shared' => $template->isShared(),
             'is_locked' => $template->is_locked,
@@ -383,7 +385,8 @@ class TemplateController extends Controller
             'status_label' => $template->status->getLabel(),
             'version' => $template->currentVersion?->version,
             'published_at' => $template->currentVersion?->published_at?->format('Y-m-d H:i'),
-            'has_unpublished_changes' => $template->hasUnpublishedChanges(),
+            // Whoever is shown the published version is not told of a draft.
+            'has_unpublished_changes' => $template->draftIs($content['layout'], $content['settings']) && $template->hasUnpublishedChanges(),
         ];
     }
 

@@ -363,8 +363,43 @@ class TemplatePagesTest extends DatabaseTestCase
         $this->actingAs($admin)->post("{$url}/duplicate", ['company_id' => $company->id])->assertSessionHasNoErrors();
         $this->assertSame('compact', Template::withoutCompanyScope()->latest('id')->first()->layout);
 
+        // Nothing of the draft in the list, in the labels or in a preview that asks for what is there.
+        $this->actingAs($admin)->get("{$url}/edit")->assertInertia(fn (Assert $page) => $page->where('template.layout_label', __('Short, text only', [], 'ar')));
+        $this->actingAs($admin)->get($this->siteUrl('/ar/admin/templates?filter[shared]=1'))->assertInertia(fn (Assert $page) => $page
+            ->where('table.data.0.layout', 'compact')
+            ->where('table.data.0.has_unpublished_changes', false));
+        $this->assertStringNotContainsString('#FF0000', $this->actingAs($admin)->postJson("{$url}/preview", ['locale' => 'ar', 'company_id' => $company->id])->assertOk()->json('html'));
+
+        // Who published it is not the companies' business; their own versions say it.
+        $this->actingAs($admin)->get("{$url}/edit")->assertInertia(fn (Assert $page) => $page->has('versions', 1)->where('versions.0.published_by', null));
+
         $this->actingAs($this->superAdmin())->withSession([CurrentCompany::SESSION_KEY => null])->get("{$url}/edit")
-            ->assertInertia(fn (Assert $page) => $page->where('template.layout', 'logo-side')->where('template.has_unpublished_changes', true));
+            ->assertInertia(fn (Assert $page) => $page->where('template.layout', 'logo-side')->where('template.has_unpublished_changes', true)->where('versions.0.published_by', $this->superAdmin()->name));
+    }
+
+    /**
+     * A shared template that was never published is there for a Super Admin only.
+     */
+    public function test_a_shared_draft_is_not_found_by_a_company(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $shared = $this->makeTemplate(null, 'Not ready');
+        $admin = $this->companyAdmin($company);
+        $url = $this->siteUrl("/ar/admin/templates/{$shared->id}");
+        // A Super Admin gave it to the company before publishing it: its page does not lead to a 404.
+        $company->update(['signature_template_id' => $shared->id]);
+
+        $this->actingAs($admin)->get("{$url}/edit")->assertNotFound();
+        $this->actingAs($admin)->post("{$url}/duplicate", ['company_id' => $company->id])->assertNotFound();
+        $this->actingAs($admin)->postJson("{$url}/preview", ['locale' => 'ar'])->assertNotFound();
+        $this->actingAs($admin)->put("{$url}/assignments", ['company_id' => $company->id, 'company' => true, 'departments' => [], 'domains' => [], 'employees' => []])->assertNotFound();
+        $this->actingAs($admin)->get($this->siteUrl('/ar/admin/templates'))->assertInertia(fn (Assert $page) => $page->where('table.meta.total', 0));
+        $this->actingAs($admin)->get($this->siteUrl("/ar/admin/companies/{$company->id}/edit"))->assertInertia(fn (Assert $page) => $page->where('signature.template_id', null));
+
+        // A Super Admin opens it, working in that company or in all of them.
+        foreach ([null, $company->id] as $current) {
+            $this->actingAs($this->superAdmin())->withSession([CurrentCompany::SESSION_KEY => $current])->get("{$url}/edit")->assertOk();
+        }
     }
 
     /**

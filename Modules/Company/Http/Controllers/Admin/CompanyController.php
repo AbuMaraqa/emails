@@ -13,6 +13,7 @@ use Inertia\Response;
 use Modules\Company\Entities\Company;
 use Modules\Company\Enums\CompanyStatus;
 use Modules\Company\Http\Requests\Admin\CompanyRequest;
+use Modules\Core\Entities\User;
 use Modules\Core\Support\AdminFilter;
 use Modules\Core\Support\AdminTable;
 use Modules\Core\Support\UploadLimits;
@@ -114,7 +115,7 @@ class CompanyController extends Controller
             ],
             'logo' => $this->image($company->getFirstMedia('logo')),
             'favicon' => $this->image($company->getFirstMedia('favicon')),
-            'signature' => $request->user()->can('Signature Template View List') ? $this->signature($company) : null,
+            'signature' => $request->user()->can('Signature Template View List') ? $this->signature($request->user(), $company) : null,
             'locales' => $this->locales(),
             'imageLimits' => UploadLimits::from(CompanyRequest::IMAGE_RULES),
         ]);
@@ -170,13 +171,15 @@ class CompanyController extends Controller
     }
 
     /**
-     * Where the company's signature stands, whatever company the admin is working in.
+     * Where the company's signature stands, whatever company the admin is working in. A template
+     * they may not open (a shared one before it is published) is as if there were none.
      *
      * @return array{template_id: ?int, is_published: bool, accounts_count: int}
      */
-    private function signature(Company $company): array
+    private function signature(User $user, Company $company): array
     {
         $template = $company->signatureTemplate()->withoutCompanyScope()->first();
+        $template = $template !== null && $user->can('view', $template) ? $template : null;
 
         return [
             'template_id' => $template?->id,

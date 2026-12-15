@@ -27,7 +27,8 @@ class TemplateScopeTest extends DatabaseTestCase
         $this->makeTemplate($own, 'Own template');
         $this->makeTemplate($second, 'Second template');
         $this->makeTemplate($foreign, 'Foreign template');
-        $this->makeTemplate(null, 'Shared template');
+        $shared = $this->makeTemplate(null, 'Shared template');
+        $shared->publish($this->superAdmin());
 
         $names = fn (): array => Template::query()->orderBy('name')->pluck('name')->all();
 
@@ -53,6 +54,16 @@ class TemplateScopeTest extends DatabaseTestCase
         $this->assertCount(4, $names());
         app(CurrentCompany::class)->set($foreign->id);
         $this->assertSame(['Foreign template', 'Shared template'], $names());
+
+        // One that was never published is the Super Admin's own work still.
+        $this->makeTemplate(null, 'Not ready');
+        $this->assertSame(['Foreign template', 'Not ready', 'Shared template'], $names());
+        $this->actingAs($this->companyAdmin($foreign));
+        $this->assertSame(['Foreign template', 'Shared template'], $names());
+
+        // Taken out of use, it was published all the same.
+        $shared->archive();
+        $this->assertSame(['Foreign template', 'Shared template'], $names());
     }
 
     public function test_only_super_admin_writes_shared_templates(): void
@@ -73,7 +84,14 @@ class TemplateScopeTest extends DatabaseTestCase
             $this->assertTrue(Gate::forUser($super)->allows($ability, $shared), $ability);
         }
 
-        // Everyone may look at a shared one and use it.
+        // Everyone may look at a shared one and use it, once it was published.
+        foreach (['view', 'assign'] as $ability) {
+            $this->assertFalse(Gate::forUser($admin)->allows($ability, $shared), $ability);
+            $this->assertTrue(Gate::forUser($super)->allows($ability, $shared), $ability);
+        }
+
+        $shared->publish($super);
+
         foreach (['view', 'assign'] as $ability) {
             $this->assertTrue(Gate::forUser($admin)->allows($ability, $shared), $ability);
             $this->assertFalse(Gate::forUser($admin)->allows($ability, $other), $ability);

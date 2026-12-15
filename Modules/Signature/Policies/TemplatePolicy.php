@@ -8,13 +8,13 @@ use Modules\Signature\Entities\Template;
 /**
  * Who may touch which signature template. The route's `can` middleware already checked the
  * permission; the template's scope already made another company's a 404. A shared template
- * (no company) is seen and used by everyone and written by a Super Admin only.
+ * (no company) is seen and used by everyone once it was published, and written by a Super Admin only.
  */
 class TemplatePolicy
 {
     public function view(User $actor, Template $template): bool
     {
-        return $template->isShared() || $this->update($actor, $template);
+        return ($template->isShared() && $template->current_version_id !== null) || $this->update($actor, $template);
     }
 
     public function create(User $actor): bool
