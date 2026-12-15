@@ -20,7 +20,8 @@ class SidebarServiceProvider extends ServiceProvider
     {
         $sidebar = $this->app->make(SidebarService::class);
 
-        $sidebar->add((new SidebarItem('Signature templates', 'signatures', ['Signature Template View List'], 'templates.index', 50))->section('Signatures'));
+        $sidebar->add((new SidebarItem('Employee signatures', 'signatures', ['Signature View List'], 'signatures.index', 50))->section('Signatures'));
+        $sidebar->add((new SidebarItem('Signature templates', 'signature-templates', ['Signature Template View List'], 'templates.index', 51))->section('Signatures'));
     }
 
     /**

@@ -57,7 +57,8 @@ watch(isCurrent, (value) => (current.value = value), { immediate: true, flush: '
 
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <ChoiceButtons v-model="locale" :label="t('Language')" :options="locales.map((item) => ({ value: item.code, label: item.native }))" />
-            <ChoiceButtons v-model="screen" :label="t('Screen')" :options="[{ value: 'computer', label: t('Computer') }, { value: 'phone', label: t('Phone screen') }]" />
+            <!-- On a phone it is the phone's width already. -->
+            <ChoiceButtons v-model="screen" class="max-sm:hidden" :label="t('Screen')" :options="[{ value: 'computer', label: t('Computer') }, { value: 'phone', label: t('Phone screen') }]" />
             <ChoiceButtons v-model="background" :label="t('Background')" :options="[{ value: 'white', label: t('White') }, { value: 'dark', label: t('Dark') }]" />
         </div>
 

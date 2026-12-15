@@ -16,6 +16,7 @@ import { route } from '@/lib/route';
 import { useAppForm } from '@/lib/useAppForm';
 
 import AssignmentsForm from './parts/AssignmentsForm.vue';
+import PublishedCard from './parts/PublishedCard.vue';
 import SettingsPanel from './parts/SettingsPanel.vue';
 import SignaturePreview from './parts/SignaturePreview.vue';
 import type { TemplateAssignments, TemplateCompany, TemplateDetails, TemplateForm, TemplateFormOptions, TemplateVersionRow } from './parts/types';
@@ -56,6 +57,12 @@ function showSaved(): void {
 }
 
 const isPublished = computed(() => props.template.status === PUBLISHED && !props.template.has_unpublished_changes && !form.isDirty);
+/** Someone is meant to use it, with or without a mail account yet. */
+const isGiven = computed(() => {
+    const given = props.assignments;
+
+    return given !== null && (given.company || given.departments.length + given.domains.length + given.employees.length > 0);
+});
 /** The preview shows what is on the screen: until then nothing is published. */
 const isShown = ref(false);
 
@@ -95,6 +102,7 @@ function duplicate(): void {
         </template>
     </PageHeader>
 
+    <PublishedCard v-if="isPublished && company" class="mb-6" :company-id="company.id" :accounts="affectedAccounts" :is-given="isGiven" />
     <p v-if="!can.update" class="mb-6 rounded-xl border border-line bg-card px-4 py-3 text-sm text-muted">{{ t('You can use this signature as it is, or make a copy of it and change the copy.') }}</p>
 
     <AppForm v-if="can.update" :form="form" @submit="form.submit({ preserveScroll: true, onSuccess: showSaved })">

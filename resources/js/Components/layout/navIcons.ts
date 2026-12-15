@@ -13,6 +13,7 @@ import ProfileRequestsIcon from '~icons/solar/user-check-rounded-bold-duotone';
 import RolesIcon from '~icons/solar/shield-user-bold-duotone';
 import SettingsIcon from '~icons/solar/settings-bold-duotone';
 import SignaturesIcon from '~icons/solar/pen-new-square-bold-duotone';
+import SignatureTemplatesIcon from '~icons/solar/palette-round-bold-duotone';
 import UsersIcon from '~icons/solar/users-group-rounded-bold-duotone';
 
 /** Sidebar providers name their icon with one of these keys. Duotone, as in the old panel. */
@@ -26,6 +27,7 @@ export const navIcons: Record<string, Component> = {
     mailboxes: MailboxesIcon,
     'profile-requests': ProfileRequestsIcon,
     signatures: SignaturesIcon,
+    'signature-templates': SignatureTemplatesIcon,
     users: UsersIcon,
     roles: RolesIcon,
     settings: SettingsIcon,

@@ -47,7 +47,8 @@ users, roles, profile + 2FA, settings, activity log. Phases 2-5 done (plan
 `docs/superpowers/plans/2026-12-15-phases-2-5-directory-and-mail.md`): `Company` (companies, company
 switcher), `Employee` (departments, employees, CSV, `/me`, invitations), `Mail` (domains, read-only DNS
 checks, mail account records, `MailServerProviderInterface` bound to `ManualProvider`: every server action
-answers `unsupported`). Next: phase 6, the Signature module.
+answers `unsupported`). Phase 6 (plan `docs/superpowers/plans/2026-12-15-phase-6-signatures.md`): `Signature`:
+templates, designer, stored signatures, copying. Next: phase 7, the Roundcube plugin.
 
 - Security rules already enforced by tests: only a Super Admin gives/edits Super Admin; the last active
   Super Admin cannot be deleted, demoted or deactivated; a non-Super Admin grants only permissions they
@@ -65,6 +66,8 @@ answers `unsupported`). Next: phase 6, the Signature module.
 - New soft-deleted, company-owned entities: `AdminFilter::deleted()` + a `*.restore` route (`withTrashed`, the Delete permission), and an entry in `ActivityLogRows::SUBJECTS`.
 - Employee profile requests: an employee edits only `Employee::SELF_EDITABLE` at `/me`; the company setting decides
   whether it waits as a `ProfileRequest` (one pending per employee, approve/reject on the model) or applies at once.
+- Signatures: the designer publishes what its preview shows (`templates.publish` takes the whole form); every page shows them through `AccountSignatures::of()` + `SignatureCard.vue`.
+- Signature HTML is shown only in `SignatureFrame.vue` (empty `sandbox`) and copied only by `lib/copyHtml.ts`.
 - Never run `migrate:fresh` or `--env=testing` on the dev database (there is no `.env.testing`): `php artisan
   migrate`, then `php artisan db:seed` (additive) for new permissions.
 - Forms: `const form = useAppForm('post', route(...), {...})` + `<AppForm :form="form" @submit="form.submit()">`, every control with `name="its.key"` (no `:error`); what else the server needs goes in `form.transform` in setup. `FormsUseAppFormTest` enforces it.

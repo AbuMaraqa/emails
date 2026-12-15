@@ -7,6 +7,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -23,6 +24,7 @@ use Modules\Mail\Http\Requests\Admin\AccountRequest;
 use Modules\Mail\Interfaces\MailServerProviderInterface;
 use Modules\Mail\Services\Providers\ManualProvider;
 use Modules\Mail\Support\ProviderResult;
+use Modules\Signature\Support\AccountSignatures;
 use Spatie\QueryBuilder\AllowedFilter;
 
 class AccountController extends Controller
@@ -36,7 +38,7 @@ class AccountController extends Controller
         return Inertia::render('Mail/Account/Index', [
             'table' => AdminTable::for(Account::query()->with(['employee.translations', 'company.translations']))
                 ->filters(
-                    $this->searchFilter(),
+                    AllowedFilter::callback('search', fn (Builder $query, mixed $value) => $query->search(AdminFilter::likeTerm($value))),
                     AdminFilter::exact('status'),
                     AdminFilter::exact('type'),
                     AdminFilter::exact('domain', 'domain_id'),
@@ -83,7 +85,7 @@ class AccountController extends Controller
         return to_route('accounts.index')->with('success', __('Mail account saved successfully.'));
     }
 
-    public function edit(Account $account): Response
+    public function edit(Request $request, Account $account): Response
     {
         $this->authorize('update', $account);
 
@@ -94,7 +96,10 @@ class AccountController extends Controller
                 ...$this->row($account),
                 'domain_id' => $account->domain_id,
                 'employee_id' => $account->employee_id,
+                'signature_locales' => $account->signatureLocales(),
+                'default_signature_locale' => $account->default_signature_locale,
             ],
+            'signatures' => $request->user()->can('Signature View List') ? [AccountSignatures::of($account, $request->user())] : null,
             'serverActions' => [
                 // ManualProvider: no server API, every action answers "not supported"
                 'supported' => ! app(MailServerProviderInterface::class) instanceof ManualProvider,
@@ -222,23 +227,6 @@ class AccountController extends Controller
     }
 
     /**
-     * Matches the address or the employee's name in any language.
-     */
-    private function searchFilter(): AllowedFilter
-    {
-        return AllowedFilter::callback('search', function (Builder $query, mixed $value): void {
-            $term = AdminFilter::likeTerm($value);
-
-            $query->where(fn (Builder $query) => $query
-                ->whereLike('email', $term)
-                ->orWhereHas('employee.translations', fn (Builder $query) => $query
-                    ->whereLike('first_name', $term)
-                    ->orWhereLike('last_name', $term)
-                    ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", [$term])));
-        });
-    }
-
-    /**
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
@@ -251,6 +239,8 @@ class AccountController extends Controller
             'type' => $data['type'],
             'status' => $data['status'],
             'quota_mb' => $data['quota_mb'] ?? null,
+            // Both or neither: a request that says nothing about them leaves them as they are.
+            ...Arr::only($data, ['signature_locales', 'default_signature_locale']),
         ];
     }
 
@@ -297,6 +287,7 @@ class AccountController extends Controller
             'typeOptions' => $this->options(AccountType::cases()),
             'statusOptions' => $this->options(AccountStatus::cases()),
             'maxQuotaMb' => AccountRequest::MAX_QUOTA_MB,
+            'locales' => collect(config('app.locales'))->map(fn (array $locale, string $code) => ['code' => $code, 'native' => $locale['native']])->values()->all(),
         ];
     }
 

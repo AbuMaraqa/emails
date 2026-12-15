@@ -22,6 +22,7 @@ use Modules\Employee\Enums\SocialPlatform;
 use Modules\Employee\Http\Requests\Admin\EmployeeRequest;
 use Modules\Employee\Services\EmployeeCsvService;
 use Modules\Mail\Entities\Account;
+use Modules\Signature\Support\AccountSignatures;
 use Spatie\QueryBuilder\AllowedFilter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -106,7 +107,7 @@ class EmployeeController extends Controller
         return to_route('employees.index')->with('success', __('Employee saved successfully.'));
     }
 
-    public function edit(Employee $employee): Response
+    public function edit(Request $request, Employee $employee): Response
     {
         $this->authorize('update', $employee);
 
@@ -126,6 +127,10 @@ class EmployeeController extends Controller
                     'status_label' => $account->status->getLabel(),
                 ])
                 ->all(),
+            // Their finished signatures, to copy for them.
+            'signatures' => $request->user()->can('Signature View List')
+                ? $employee->accounts()->with('signatures')->get()->map(fn (Account $account) => AccountSignatures::of($account, $request->user()))->all()
+                : null,
             'employee' => [
                 'id' => $employee->id,
                 'name' => $employee->fullName(),

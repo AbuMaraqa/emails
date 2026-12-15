@@ -7,6 +7,8 @@ import TextInput from '@/Components/form/TextInput.vue';
 import Card from '@/Components/ui/Card.vue';
 import { t } from '@/lib/i18n';
 
+import SignatureLanguageFields from './parts/SignatureLanguageFields.vue';
+
 export interface AccountForm {
     local_part: string;
     domain_id: number | null;
@@ -14,6 +16,8 @@ export interface AccountForm {
     type: number;
     status: number;
     quota_mb: number | string | null;
+    signature_locales: string[];
+    default_signature_locale: string;
 }
 
 const props = defineProps<{
@@ -23,6 +27,7 @@ const props = defineProps<{
     typeOptions: Option[];
     statusOptions: Option[];
     maxQuotaMb: number;
+    locales: { code: string; native: string }[];
 }>();
 
 /** The address as it will be saved: lower case, `local_part@domain`. */
@@ -86,6 +91,7 @@ const address = computed(() => {
             <div class="grid gap-4">
                 <SelectInput v-model="form.type" name="type" :label="t('Type')" :options="typeOptions" required />
                 <SelectInput v-model="form.status" name="status" :label="t('Status')" :options="statusOptions" required />
+                <SignatureLanguageFields :form="form" :locales="locales" />
                 <p class="text-sm text-muted">{{ t('This is a record only. Saving it changes nothing on the mail server.') }}</p>
             </div>
         </Card>

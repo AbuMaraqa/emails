@@ -3,7 +3,7 @@
 One admin site for several companies: companies, domains, employees, mailboxes and email signatures,
 next to an existing FastPanel + Roundcube mail server. Design: `docs/superpowers/specs/2026-12-15-maraqa-mail-design.md`.
 
-What works now (phases 1-5):
+What works now (phases 1-6):
 
 - Sign-in (Arabic/English, RTL, dark mode, two-factor), users, roles, settings, profile, activity log.
 - Companies, each seeing only its own data, with a company switcher in the header.
@@ -11,8 +11,10 @@ What works now (phases 1-5):
 - Departments and employees: names in both languages, photo, CSV import/export, bulk actions.
 - Employee area `/me`, opened by an invitation.
 - Mail accounts as records, linked to a domain and an employee.
+- Email signatures: from the company page, pick a look, see it live, publish it; then copy each employee's signature
+  (the employee finds it at `/me`) into Roundcube, Outlook or Gmail. Copy from the live site: images load from `APP_URL`.
 
-Not yet: signatures, the Roundcube plugin, and any operation on the mail server itself (creating,
+Not yet: the Roundcube plugin, and any operation on the mail server itself (creating,
 suspending or deleting a mailbox, resetting its password). Those buttons are disabled and say why.
 
 ## Local setup (Windows, Laragon)

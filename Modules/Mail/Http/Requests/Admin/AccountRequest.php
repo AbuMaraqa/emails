@@ -5,6 +5,7 @@ namespace Modules\Mail\Http\Requests\Admin;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Enum;
 use Modules\Core\Support\CurrentCompany;
 use Modules\Mail\Entities\Account;
@@ -51,6 +52,8 @@ class AccountRequest extends FormRequest
      */
     public function rules(): array
     {
+        $locales = array_keys(config('app.locales'));
+
         return [
             'local_part' => ['required', 'string', 'max:64', 'regex:/^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/', $this->uniqueAddress()],
             'domain_id' => ['required', 'integer', CurrentCompany::exists(config('mail.table_prefix') . 'domains')->withoutTrashed()],
@@ -58,6 +61,9 @@ class AccountRequest extends FormRequest
             'type' => ['required', new Enum(AccountType::class)],
             'status' => ['required', new Enum(AccountStatus::class)],
             'quota_mb' => ['nullable', 'integer', 'min:1', 'max:'.self::MAX_QUOTA_MB],
+            'signature_locales' => ['sometimes', 'required', 'array'],
+            'signature_locales.*' => ['string', 'distinct', Rule::in($locales)],
+            'default_signature_locale' => ['required_with:signature_locales', Rule::in($locales), $this->chosenLocale()],
             // كلمة مرور صندوق البريد لا تُستقبل ولا تُحفظ أبداً
             'password' => ['prohibited'],
         ];
@@ -75,6 +81,9 @@ class AccountRequest extends FormRequest
             'type' => __('Type'),
             'status' => __('Status'),
             'quota_mb' => __('Quota (MB)'),
+            'signature_locales' => __('Signature language'),
+            'signature_locales.*' => __('Signature language'),
+            'default_signature_locale' => __('Main language'),
             'password' => __('Password'),
         ];
     }
@@ -88,6 +97,18 @@ class AccountRequest extends FormRequest
             'local_part.regex' => __('Use small English letters, numbers, dots, dashes and underscores, starting and ending with a letter or number.'),
             'password.prohibited' => __('Mailbox passwords are never saved here.'),
         ];
+    }
+
+    /**
+     * The default signature is one of those the account has.
+     */
+    private function chosenLocale(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if ($this->has('signature_locales') && ! in_array($value, (array) $this->input('signature_locales'), true)) {
+                $fail(__('Choose one of the signature languages of this account.'));
+            }
+        };
     }
 
     /**

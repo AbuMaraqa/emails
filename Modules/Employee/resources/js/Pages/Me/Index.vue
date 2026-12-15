@@ -11,6 +11,8 @@ import type { FileLimits } from '@/lib/fileLimits';
 import { t } from '@/lib/i18n';
 import { Buildings, ExternalLink, Letter, Phone, Smartphone, UserRound } from '@/lib/icons';
 
+import SignatureCard from '@modules/Signature/resources/js/Pages/Signature/parts/SignatureCard.vue';
+import type { AccountSignature } from '@modules/Signature/resources/js/Pages/Signature/parts/types';
 import ProfileForm, { type LastRequest, type ProfileValues } from './parts/ProfileForm.vue';
 
 defineOptions({ layout: EmployeeLayout });
@@ -43,6 +45,7 @@ interface MailAccount {
 const props = defineProps<{
     employee: Profile;
     accounts: MailAccount[];
+    signatures: AccountSignature[];
     form: ProfileValues;
     proposedPhoto: ExistingImage[];
     approvalRequired: boolean;
@@ -87,6 +90,8 @@ const contacts = computed(() =>
                 </div>
             </div>
         </Card>
+
+        <Card v-if="signatures.length" :title="t('My signature')" :description="t('It shows under the messages you send. Copy it once, and put it in your mail.')"><SignatureCard :accounts="signatures" /></Card>
 
         <div class="grid items-start gap-6 lg:grid-cols-2">
             <Card :title="t('Contact details')">

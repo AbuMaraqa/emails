@@ -34,6 +34,9 @@ const text = computed(() => {
     };
 });
 
+/** In "All companies" the list is narrowed to this one. */
+const signaturesUrl = route('signatures.index', current === null ? { filter: { company: props.companyId } } : {});
+
 /** A template opens inside its own company: an admin working in another one is moved to it first. */
 function open(url: string): void {
     if (current === null || current.id === props.companyId) {
@@ -54,6 +57,7 @@ function open(url: string): void {
             <p class="mt-0.5 text-sm text-muted">{{ text.hint }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <Button v-if="signature.accounts_count > 0 && can('Signature View List')" variant="primary" @click="open(signaturesUrl)">{{ t('Copy the signatures') }}</Button>
             <Button v-if="signature.template_id === null && can('Signature Template Create')" variant="primary" @click="open(route('templates.add', { company: companyId }))">{{ t('Create the signature') }}</Button>
             <Button v-else-if="signature.template_id !== null && can('Signature Template View')" :variant="signature.is_published ? 'secondary' : 'primary'" @click="open(route('templates.edit', signature.template_id))">
                 {{ signature.is_published ? t('Change the signature') : t('Finish and publish it') }}

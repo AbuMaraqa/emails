@@ -87,11 +87,11 @@ async function remove(row: Row): Promise<void> {
 <template>
     <PageHeader :title="t('Signature Templates List')" :count="table.meta.total">
         <template #actions>
-            <Button v-if="can('Signature Template Create')" variant="primary" :href="route('templates.add')">{{ t('Add Signature Template') }}</Button>
+            <Button v-if="can('Signature Template Create')" variant="primary" :href="route('templates.add')">{{ t('Create a signature') }}</Button>
         </template>
     </PageHeader>
 
-    <DataTable :table="table" :columns="columns" :filters="filters" :empty-title="t('No signature templates found')" :empty-text="t('Add a template, then publish it: every account that uses it gets its signature.')">
+    <DataTable :table="table" :columns="columns" :filters="filters" :empty-title="t('No signature templates found')" :empty-text="t('Create one, then publish it: every mail account that uses it gets its signature.')">
         <template #cell-name="{ row }">
             <Link v-if="can('Signature Template View') && !row.deleted_at" :href="route('templates.edit', row.id)" class="font-medium text-brand-600 hover:underline dark:text-brand-400">{{ row.name }}</Link>
             <span v-else class="font-medium">{{ row.name }}</span>

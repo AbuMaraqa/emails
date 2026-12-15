@@ -2,6 +2,7 @@
 
 namespace Modules\Mail\Entities;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -120,6 +121,19 @@ class Account extends Model
                 }
             }
         });
+    }
+
+    /**
+     * Matches the address or the employee's name in any language; the term is a LIKE pattern.
+     */
+    public function scopeSearch(Builder $query, string $term): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereLike('email', $term)
+            ->orWhereHas('employee.translations', fn (Builder $query) => $query
+                ->whereLike('first_name', $term)
+                ->orWhereLike('last_name', $term)
+                ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", [$term])));
     }
 
     public function createdBy(): BelongsTo

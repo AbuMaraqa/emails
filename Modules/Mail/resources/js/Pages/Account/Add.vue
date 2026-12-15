@@ -21,6 +21,7 @@ const props = defineProps<{
     typeOptions: Option[];
     statusOptions: Option[];
     maxQuotaMb: number;
+    locales: { code: string; native: string }[];
 }>();
 
 const company = openedCompany();
@@ -31,6 +32,8 @@ const form = useAppForm<AccountForm>('post', route('accounts.store'), {
     type: Number(props.typeOptions[0]?.value ?? 1),
     status: ACCOUNT_ACTIVE,
     quota_mb: null,
+    signature_locales: ['ar'],
+    default_signature_locale: 'ar',
 });
 form.transform((data) => ({ ...data, company_id: company?.id ?? null, quota_mb: data.quota_mb === '' ? null : data.quota_mb }));
 </script>
@@ -46,6 +49,7 @@ form.transform((data) => ({ ...data, company_id: company?.id ?? null, quota_mb: 
             :type-options="typeOptions"
             :status-options="statusOptions"
             :max-quota-mb="maxQuotaMb"
+            :locales="locales"
         />
         <FormActions :processing="form.processing" :cancel-href="route('accounts.index')" :submit-label="t('Add Mail Account')" />
     </AppForm>

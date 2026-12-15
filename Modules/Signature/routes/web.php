@@ -2,10 +2,13 @@
 
 use App\Support\Locales;
 use Illuminate\Support\Facades\Route;
+use Modules\Signature\Http\Controllers\Admin\SignatureController;
 use Modules\Signature\Http\Controllers\Admin\TemplateController;
 
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
     Route::prefix('admin')->middleware(['live', 'active', 'staff', 'company'])->group(function () {
+        Route::get('/signatures', [SignatureController::class, 'index'])->name('signatures.index')->can('Signature View List');
+
         Route::prefix('templates')->name('templates.')->controller(TemplateController::class)->group(function () {
             Route::get('/', 'index')->name('index')->can('Signature Template View List');
             Route::get('/add', 'add')->name('add')->can('Signature Template Create');

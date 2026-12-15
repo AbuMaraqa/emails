@@ -18,4 +18,12 @@ final class PublicAddress
 
         return $root.'/'.ltrim($path, '/');
     }
+
+    /**
+     * Whether people outside can load the images: not from a copy of the site on someone's computer.
+     */
+    public static function isPublic(): bool
+    {
+        return str_starts_with(strtolower(self::of('')), 'https://');
+    }
 }

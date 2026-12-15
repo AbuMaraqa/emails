@@ -5,6 +5,7 @@ import AppForm from '@/Components/form/AppForm.vue';
 import FormActions from '@/Components/form/FormActions.vue';
 import type { ExistingImage } from '@/Components/form/ImageUpload.vue';
 import type { Option } from '@/Components/form/SelectInput.vue';
+import Card from '@/Components/ui/Card.vue';
 import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import type { FileLimits } from '@/lib/fileLimits';
@@ -12,6 +13,8 @@ import { t } from '@/lib/i18n';
 import { route } from '@/lib/route';
 import { useAppForm } from '@/lib/useAppForm';
 
+import SignatureCard from '@modules/Signature/resources/js/Pages/Signature/parts/SignatureCard.vue';
+import type { AccountSignature } from '@modules/Signature/resources/js/Pages/Signature/parts/types';
 import EmployeeFields, { type EmployeeForm, type EmployeeTranslation, type LocaleInfo, type SocialLinkForm } from './EmployeeFields.vue';
 import EmployeeAccountsCard from './parts/EmployeeAccountsCard.vue';
 import InviteCard from './parts/InviteCard.vue';
@@ -36,6 +39,8 @@ const props = defineProps<{
     account: { email: string } | null;
     defaultInviteEmail: string | null;
     accounts: { id: number; email: string; type_label: string; status: number; status_label: string }[];
+    /** Null for someone who may not see signatures. */
+    signatures: AccountSignature[] | null;
     departmentOptions: Option[];
     statusOptions: Option[];
     platformOptions: Option[];
@@ -84,7 +89,10 @@ function submit(): void {
     </AppForm>
 
     <div class="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <EmployeeAccountsCard :accounts="accounts" />
-        <InviteCard :employee-id="employee.id" :account="account" :default-email="defaultInviteEmail" />
+        <Card v-if="signatures?.length" :title="t('The signature')"><SignatureCard :accounts="signatures" /></Card>
+        <div class="grid gap-6">
+            <EmployeeAccountsCard :accounts="accounts" />
+            <InviteCard :employee-id="employee.id" :account="account" :default-email="defaultInviteEmail" />
+        </div>
     </div>
 </template>

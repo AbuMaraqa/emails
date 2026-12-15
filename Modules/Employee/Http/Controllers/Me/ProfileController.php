@@ -15,6 +15,7 @@ use Modules\Employee\Enums\ProfileRequestStatus;
 use Modules\Employee\Enums\SocialPlatform;
 use Modules\Employee\Http\Requests\Me\ProfileRequest as UpdateRequest;
 use Modules\Mail\Entities\Account;
+use Modules\Signature\Support\AccountSignatures;
 
 /**
  * The employee's own area. Everything is read from the signed-in user's employee: no id ever
@@ -66,6 +67,8 @@ class ProfileController extends Controller
                     'quota_mb' => $account->quota_mb,
                 ])
                 ->all(),
+            // No id and no template name: only what they copy.
+            'signatures' => $employee->accounts()->with('signatures')->get()->map(fn (Account $account) => AccountSignatures::of($account))->all(),
             ...$this->editForm($employee),
         ]);
     }
