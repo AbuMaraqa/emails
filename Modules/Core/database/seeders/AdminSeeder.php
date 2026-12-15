@@ -1,0 +1,47 @@
+<?php
+
+namespace Modules\Core\database\seeders;
+
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Modules\Core\Entities\User;
+use Modules\Core\Enums\UserRole;
+use Modules\Core\Enums\UserStatus;
+use Spatie\Permission\PermissionRegistrar;
+
+/**
+ * The platform's first account: a Super Admin, from ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD in .env
+ * (config/admin.php). There is no default password: while ADMIN_PASSWORD is empty nothing is created.
+ * Run again to reset that account's name and password.
+ */
+class AdminSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        $password = (string) config('admin.password');
+        $email = Str::lower(trim((string) config('admin.email')));
+
+        if ($password === '' || $email === '') {
+            $this->command?->warn('ADMIN_EMAIL or ADMIN_PASSWORD is empty in .env: no admin account was created.');
+
+            return;
+        }
+
+        $user = User::query()->updateOrCreate(['email' => $email], [
+            'name' => config('admin.name'),
+            'password' => Hash::make($password),
+            'status' => UserStatus::ACTIVE,
+        ]);
+        $user->forceFill(['email_verified_at' => $user->email_verified_at ?? now()])->save();
+
+        $user->syncRoles([UserRole::SUPER_ADMIN->value]);
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->command?->info("Admin account: {$email}");
+    }
+}
