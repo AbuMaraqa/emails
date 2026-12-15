@@ -98,4 +98,19 @@ class SeedersTest extends DatabaseTestCase
 
         $this->assertDatabaseMissing('users', ['email' => 'second@admin.com']);
     }
+
+    /**
+     * .env.production.example carries CHANGE_ME: seeding before it is filled in must not leave a
+     * Super Admin with a password anyone can read in the repository.
+     */
+    public function test_admin_seeder_refuses_the_example_values(): void
+    {
+        foreach ([['CHANGE_ME', 'CHANGE_ME'], ['real@admin.com', 'CHANGE_ME'], ['not-an-email', 'Strong-pass-2026']] as [$email, $password]) {
+            config(['admin.email' => $email, 'admin.password' => $password]);
+
+            Artisan::call('db:seed', ['--class' => 'Modules\\Core\\database\\seeders\\AdminSeeder', '--force' => true]);
+
+            $this->assertDatabaseMissing('users', ['email' => strtolower($email)]);
+        }
+    }
 }

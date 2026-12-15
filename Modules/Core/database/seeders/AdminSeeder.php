@@ -31,8 +31,9 @@ class AdminSeeder extends Seeder
             return;
         }
 
-        if ($password === '' || $email === '') {
-            $this->command?->warn('ADMIN_EMAIL or ADMIN_PASSWORD is empty in .env: no admin account was created.');
+        // CHANGE_ME is what .env.production.example carries: a password anyone can read there.
+        if ($password === '' || $password === 'CHANGE_ME' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->command?->warn('ADMIN_EMAIL or ADMIN_PASSWORD is not filled in in .env: no admin account was created.');
 
             return;
         }
