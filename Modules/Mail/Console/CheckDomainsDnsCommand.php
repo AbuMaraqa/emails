@@ -47,8 +47,12 @@ class CheckDomainsDnsCommand extends Command
                 $count++;
 
                 $this->line(sprintf('%s: MX %s, SPF %s, DKIM %s, DMARC %s', $domain->name, ...array_map(
-                    fn (bool $ok) => $ok ? 'ok' : 'missing',
-                    [$check->mx_ok, $check->spf_ok, $check->dkim_ok, $check->dmarc_ok],
+                    fn (string $key) => match ($check->recordOk($key)) {
+                        true => 'ok',
+                        false => 'missing',
+                        null => 'could not check',
+                    },
+                    ['mx', 'spf', 'dkim', 'dmarc'],
                 )));
             });
 

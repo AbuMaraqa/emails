@@ -67,6 +67,32 @@ class DnsCheckTest extends DatabaseTestCase
         $this->assertSame(1, DnsCheck::query()->where('domain_id', $domain->id)->count());
     }
 
+    public function test_a_failed_lookup_is_shown_as_not_checked(): void
+    {
+        $company = $this->makeCompany('Mazaya');
+        $domain = $this->makeDomain($company, 'mazayaco.ps', ['status' => DomainStatus::VERIFIED]);
+        $admin = $this->companyAdmin($company);
+        $this->resolver((new FakeDnsResolver)->healthy('mazayaco.ps')->failFor('_dmarc.mazayaco.ps'));
+
+        $this->actingAs($admin)
+            ->post($this->siteUrl("/ar/admin/domains/{$domain->id}/check"))
+            ->assertSessionHas('error', __('Some records could not be checked. Try again later.'));
+
+        $this->actingAs($admin)
+            ->get($this->siteUrl("/en/admin/domains/{$domain->id}"))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('domain.status', DomainStatus::VERIFIED->value)
+                ->where('lastCheck.records.dmarc.ok', null)
+                ->where('lastCheck.records.mx.ok', true)
+                ->where('history.0.dmarc', null));
+
+        $this->actingAs($admin)
+            ->get($this->siteUrl('/en/admin/domains'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('table.data.0.health.dmarc', null)
+                ->where('table.data.0.health.mx', true));
+    }
+
     public function test_check_now_on_foreign_domain_is_404(): void
     {
         $own = $this->makeCompany('Own');

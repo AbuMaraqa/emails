@@ -43,10 +43,10 @@ function checkNow(): void {
             <li v-for="row in rows" :key="row.key" class="grid gap-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[8rem_1fr]">
                 <div>
                     <p class="font-medium" dir="ltr">{{ row.label }}</p>
-                    <Badge :tone="lastCheck.records[row.key].ok ? 'success' : 'danger'" class="mt-1">
+                    <Badge :tone="lastCheck.records[row.key].ok === null ? 'neutral' : lastCheck.records[row.key].ok ? 'success' : 'danger'" class="mt-1">
                         <CircleCheck v-if="lastCheck.records[row.key].ok" class="size-3.5" />
                         <CircleAlert v-else class="size-3.5" />
-                        {{ lastCheck.records[row.key].ok ? t('Correct') : t('Needs attention') }}
+                        {{ lastCheck.records[row.key].ok === null ? t('Could not check') : lastCheck.records[row.key].ok ? t('Correct') : t('Needs attention') }}
                     </Badge>
                 </div>
                 <div class="min-w-0 text-sm">

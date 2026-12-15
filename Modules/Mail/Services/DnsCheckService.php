@@ -21,8 +21,8 @@ class DnsCheckService
 
     /**
      * Checks the domain now, keeps the result as a DnsCheck and sets the domain's status:
-     * verified when MX, SPF and DMARC are right, otherwise needs attention. An inactive domain
-     * stays inactive.
+     * verified when MX, SPF and DMARC are right, otherwise needs attention. While one of the three
+     * could not be looked up the domain keeps the status it had. An inactive domain stays inactive.
      */
     public function check(Domain $domain): DnsCheck
     {
@@ -36,15 +36,18 @@ class DnsCheckService
             'connect' => ['ok' => null, 'host' => null, 'records' => [], 'message' => 'Port checks come with the mail server connection.'],
         ];
 
-        $verified = $result['mx']['ok'] && $result['spf']['ok'] && $result['dmarc']['ok'];
+        $deciding = [$result['mx']['ok'], $result['spf']['ok'], $result['dmarc']['ok']];
+        $answered = ! in_array(null, $deciding, true);
+        $verified = ! in_array(false, $deciding, true);
 
-        return DB::transaction(function () use ($domain, $result, $verified): DnsCheck {
+        return DB::transaction(function () use ($domain, $result, $answered, $verified): DnsCheck {
             $check = DnsCheck::create([
                 'domain_id' => $domain->id,
-                'mx_ok' => $result['mx']['ok'],
-                'spf_ok' => $result['spf']['ok'],
-                'dkim_ok' => $result['dkim']['ok'],
-                'dmarc_ok' => $result['dmarc']['ok'],
+                // False also when the lookup failed: DnsCheck::recordOk() tells the two apart.
+                'mx_ok' => (bool) $result['mx']['ok'],
+                'spf_ok' => (bool) $result['spf']['ok'],
+                'dkim_ok' => (bool) $result['dkim']['ok'],
+                'dmarc_ok' => (bool) $result['dmarc']['ok'],
                 'connect_ok' => null,
                 'result' => $result,
                 'checked_at' => now(),
@@ -52,7 +55,7 @@ class DnsCheckService
 
             $domain->last_checked_at = $check->checked_at;
 
-            if ($domain->isActive()) {
+            if ($domain->isActive() && $answered) {
                 if ($verified && $domain->status !== DomainStatus::VERIFIED) {
                     $domain->verified_at = $check->checked_at;
                 } elseif (! $verified) {
@@ -72,7 +75,7 @@ class DnsCheckService
     /**
      * At least one MX record.
      *
-     * @return array{ok: bool, host: string, records: list<string>, message: string}
+     * @return array{ok: ?bool, host: string, records: list<string>, message: string}
      */
     private function mx(string $name): array
     {
@@ -100,7 +103,7 @@ class DnsCheckService
     /**
      * Exactly one TXT record starting with v=spf1 (two or more break SPF).
      *
-     * @return array{ok: bool, host: string, records: list<string>, message: string}
+     * @return array{ok: ?bool, host: string, records: list<string>, message: string}
      */
     private function spf(string $name): array
     {
@@ -127,7 +130,7 @@ class DnsCheckService
     /**
      * A TXT record at <selector>._domainkey.<domain> with a non-empty key (p=).
      *
-     * @return array{ok: bool, host: ?string, records: list<string>, message: string}
+     * @return array{ok: ?bool, host: ?string, records: list<string>, message: string}
      */
     private function dkim(string $name, ?string $selector): array
     {
@@ -156,7 +159,7 @@ class DnsCheckService
      * Exactly one TXT record at _dmarc.<domain> starting with v=DMARC1 (two or more are ignored by
      * receivers, as if there were none).
      *
-     * @return array{ok: bool, host: string, records: list<string>, message: string}
+     * @return array{ok: ?bool, host: string, records: list<string>, message: string}
      */
     private function dmarc(string $name): array
     {
@@ -236,10 +239,12 @@ class DnsCheckService
     }
 
     /**
-     * @return array{ok: false, host: string, records: list<string>, message: string}
+     * The record could not be looked up: neither right nor wrong.
+     *
+     * @return array{ok: null, host: string, records: list<string>, message: string}
      */
     private function failed(string $host): array
     {
-        return ['ok' => false, 'host' => $host, 'records' => [], 'message' => 'The DNS lookup failed. Try again later.'];
+        return ['ok' => null, 'host' => $host, 'records' => [], 'message' => 'The DNS lookup failed. Try again later.'];
     }
 }

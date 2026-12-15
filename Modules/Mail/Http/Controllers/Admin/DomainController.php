@@ -185,7 +185,9 @@ class DomainController extends Controller
     {
         $this->authorize('checkDns', $domain);
 
-        $service->check($domain);
+        if ($service->check($domain)->hasFailedLookups()) {
+            return back()->with('error', __('Some records could not be checked. Try again later.'));
+        }
 
         return match ($domain->status) {
             DomainStatus::VERIFIED => back()->with('success', __('DNS check finished. The domain is set up correctly.')),
@@ -195,17 +197,17 @@ class DomainController extends Controller
     }
 
     /**
-     * Which records were right in a check, for the badges.
+     * Which records were right in a check, for the badges (null: could not be looked up).
      *
-     * @return array{mx: bool, spf: bool, dkim: bool, dmarc: bool}|null
+     * @return array{mx: ?bool, spf: ?bool, dkim: ?bool, dmarc: ?bool}|null
      */
     private function health(?DnsCheck $check): ?array
     {
         return $check === null ? null : [
-            'mx' => $check->mx_ok,
-            'spf' => $check->spf_ok,
-            'dkim' => $check->dkim_ok,
-            'dmarc' => $check->dmarc_ok,
+            'mx' => $check->recordOk('mx'),
+            'spf' => $check->recordOk('spf'),
+            'dkim' => $check->recordOk('dkim'),
+            'dmarc' => $check->recordOk('dmarc'),
         ];
     }
 
@@ -229,7 +231,7 @@ class DomainController extends Controller
             'checked_at' => $check->checked_at?->format('Y-m-d H:i'),
             'records' => collect(['mx', 'spf', 'dkim', 'dmarc'])
                 ->mapWithKeys(fn (string $key) => [$key => [
-                    'ok' => (bool) ($check->result[$key]['ok'] ?? false),
+                    'ok' => $check->recordOk($key),
                     'host' => $check->result[$key]['host'] ?? null,
                     'records' => array_values((array) ($check->result[$key]['records'] ?? [])),
                     'message' => __((string) ($check->result[$key]['message'] ?? '')),

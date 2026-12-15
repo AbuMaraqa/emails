@@ -52,6 +52,8 @@
     "DNS check finished.": "انتهى فحص سجلات DNS.",
     "DNS check finished. The domain is set up correctly.": "انتهى الفحص، وإعدادات النطاق سليمة.",
     "DNS check finished. Some records need attention.": "انتهى الفحص، وبعض السجلات تحتاج إلى مراجعة.",
+    "Some records could not be checked. Try again later.": "تعذّر فحص بعض السجلات. حاول مرة أخرى لاحقًا.",
+    "Could not check": "تعذّر الفحص",
     "MX records found.": "سجلات MX موجودة.",
     "No MX record found.": "لا يوجد سجل MX.",
     "SPF record found.": "سجل SPF موجود.",

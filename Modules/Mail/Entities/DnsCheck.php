@@ -57,6 +57,21 @@ class DnsCheck extends Model
     }
 
     /**
+     * Whether a record (mx, spf, dkim, dmarc) was right, or null when it could not be looked up.
+     */
+    public function recordOk(string $key): ?bool
+    {
+        $result = $this->result[$key] ?? [];
+
+        return array_key_exists('ok', $result) && $result['ok'] === null ? null : (bool) $this->getAttribute("{$key}_ok");
+    }
+
+    public function hasFailedLookups(): bool
+    {
+        return in_array(null, array_map($this->recordOk(...), ['mx', 'spf', 'dkim', 'dmarc']), true);
+    }
+
+    /**
      * Checks older than 90 days.
      */
     public function prunable(): Builder

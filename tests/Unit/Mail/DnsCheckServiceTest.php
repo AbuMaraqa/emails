@@ -103,7 +103,47 @@ class DnsCheckServiceTest extends DatabaseTestCase
         $this->assertSame('No DKIM key found for this selector.', $check->result['dkim']['message']);
     }
 
-    public function test_resolver_failure_is_problem_not_exception(): void
+    /**
+     * A lookup that failed says nothing about the domain: it keeps the status it had.
+     */
+    public function test_failed_lookups_keep_the_status(): void
+    {
+        $verifiedAt = now()->subDays(3)->startOfSecond();
+        $domain = $this->makeDomain($this->makeCompany(), 'mazayaco.ps', ['dkim_selector' => 'default', 'status' => DomainStatus::VERIFIED, 'verified_at' => $verifiedAt]);
+
+        foreach ([
+            new FakeDnsResolver(fail: true),
+            (new FakeDnsResolver)->healthy('mazayaco.ps')->failFor('_dmarc.mazayaco.ps'),
+        ] as $resolver) {
+            $this->resolver($resolver);
+            $check = app(DnsCheckService::class)->check($domain);
+
+            $this->assertSame(DomainStatus::VERIFIED, $domain->fresh()->status);
+            $this->assertEquals($verifiedAt, $domain->fresh()->verified_at);
+            $this->assertNull($check->fresh()->recordOk('dmarc'));
+            $this->assertTrue($check->hasFailedLookups());
+            $this->assertSame('The DNS lookup failed. Try again later.', $check->result['dmarc']['message']);
+        }
+
+        $this->assertTrue($check->recordOk('mx'));
+
+        // DKIM does not decide the status, so its failed lookup does not hold it back.
+        $domain->update(['status' => DomainStatus::PENDING, 'verified_at' => null]);
+        $this->resolver((new FakeDnsResolver)->healthy('mazayaco.ps')->failFor('default._domainkey.mazayaco.ps'));
+        $check = app(DnsCheckService::class)->check($domain);
+        $this->assertNull($check->recordOk('dkim'));
+        $this->assertSame(DomainStatus::VERIFIED, $domain->fresh()->status);
+
+        // A real answer does change it.
+        $this->resolver(new FakeDnsResolver);
+        $check = app(DnsCheckService::class)->check($domain->fresh());
+        $this->assertFalse($check->recordOk('mx'));
+        $this->assertFalse($check->hasFailedLookups());
+        $this->assertSame(DomainStatus::PROBLEM, $domain->fresh()->status);
+        $this->assertNull($domain->fresh()->verified_at);
+    }
+
+    public function test_resolver_failure_is_not_an_exception(): void
     {
         $domain = $this->makeDomain($this->makeCompany(), 'mazayaco.ps', ['dkim_selector' => 'default']);
         $this->resolver(new FakeDnsResolver(fail: true));
@@ -115,7 +155,7 @@ class DnsCheckServiceTest extends DatabaseTestCase
         $this->assertFalse($check->dkim_ok);
         $this->assertFalse($check->dmarc_ok);
         $this->assertSame('The DNS lookup failed. Try again later.', $check->result['mx']['message']);
-        $this->assertSame(DomainStatus::PROBLEM, $domain->fresh()->status);
+        $this->assertSame(DomainStatus::PENDING, $domain->fresh()->status);
         $this->assertNotNull($domain->fresh()->last_checked_at);
     }
 

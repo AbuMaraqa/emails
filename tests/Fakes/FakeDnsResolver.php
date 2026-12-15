@@ -17,7 +17,20 @@ class FakeDnsResolver implements DnsResolverInterface
     /** @var list<array{0: string, 1: int}> */
     public array $lookups = [];
 
+    /** @var list<string> */
+    private array $failing = [];
+
     public function __construct(private bool $fail = false) {}
+
+    /**
+     * Lookups of these names fail (the DNS server does not answer); the others work.
+     */
+    public function failFor(string ...$hosts): static
+    {
+        $this->failing = [...$this->failing, ...$hosts];
+
+        return $this;
+    }
 
     public function mx(string $host, string ...$targets): static
     {
@@ -57,7 +70,7 @@ class FakeDnsResolver implements DnsResolverInterface
     {
         $this->lookups[] = [$host, $type];
 
-        if ($this->fail) {
+        if ($this->fail || in_array($host, $this->failing, true)) {
             throw new RuntimeException('DNS server unreachable');
         }
 

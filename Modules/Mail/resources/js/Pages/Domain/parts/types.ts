@@ -2,7 +2,8 @@ export type DnsRecordKey = 'mx' | 'spf' | 'dkim' | 'dmarc';
 
 /** What one record looked like in a check; the message is already in the user's language. */
 export interface DnsRecordResult {
-    ok: boolean;
+    /** Null: the record could not be looked up. */
+    ok: boolean | null;
     host: string | null;
     records: string[];
     message: string;
@@ -18,5 +19,5 @@ export interface DnsCheckDetails {
     records: Record<DnsRecordKey, DnsRecordResult>;
 }
 
-/** Which records were right in a check, for the badges. */
-export type DnsHealth = Record<DnsRecordKey, boolean>;
+/** Which records were right in a check, for the badges; null when one could not be looked up. */
+export type DnsHealth = Record<DnsRecordKey, boolean | null>;
