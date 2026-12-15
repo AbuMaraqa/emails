@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Services;
 
+use Illuminate\Support\Facades\File;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\ImageManager;
@@ -81,6 +82,8 @@ class ImageService
                 imagesetpixel($image, $x, $y, (imagecolorat($image, $x, $y) & 0xFFFFFF) | ((127 - (int) round($inside / 64 * 127)) << 24));
             }
         }
+
+        File::ensureDirectoryExists(dirname($target));
 
         // Written aside first: two readers at once never get half an image.
         $temporary = tempnam(dirname($target), 'img');
