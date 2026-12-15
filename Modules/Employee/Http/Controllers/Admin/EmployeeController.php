@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Core\Support\AdminFilter;
@@ -18,7 +19,9 @@ use Modules\Employee\Entities\SocialLink;
 use Modules\Employee\Enums\EmployeeStatus;
 use Modules\Employee\Enums\SocialPlatform;
 use Modules\Employee\Http\Requests\Admin\EmployeeRequest;
+use Modules\Employee\Services\EmployeeCsvService;
 use Spatie\QueryBuilder\AllowedFilter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class EmployeeController extends Controller
 {
@@ -60,6 +63,9 @@ class EmployeeController extends Controller
             'statusOptions' => $this->statusOptions(),
             'departmentOptions' => $this->departmentOptions(),
             'allCompanies' => app(CurrentCompany::class)->id() === null,
+            'importResult' => $request->session()->get('import_result'),
+            'csvColumns' => EmployeeCsvService::COLUMNS,
+            'csvMaxRows' => EmployeeCsvService::MAX_ROWS,
         ]);
     }
 
@@ -159,6 +165,84 @@ class EmployeeController extends Controller
         $employee->delete();
 
         return back()->with('success', __('Employee deleted successfully.'));
+    }
+
+    /**
+     * The current company's employees as CSV. A Super Admin in "All companies" picks one first:
+     * the file goes back in through one company's import.
+     */
+    public function export(EmployeeCsvService $service): StreamedResponse|RedirectResponse
+    {
+        if (app(CurrentCompany::class)->id() === null) {
+            return back()->with('error', __('Choose a company first.'));
+        }
+
+        return $service->export(Employee::query());
+    }
+
+    /**
+     * The empty CSV the import reads.
+     */
+    public function template(EmployeeCsvService $service): StreamedResponse
+    {
+        return $service->template();
+    }
+
+    /**
+     * Adds and updates employees of the current company from a CSV; the result (and the lines
+     * left out) shows above the list.
+     */
+    public function import(Request $request, EmployeeCsvService $service): RedirectResponse
+    {
+        abort_unless($request->user()->can('Employee Update'), 403);
+
+        $companyId = app(CurrentCompany::class)->require();
+
+        $request->validate([
+            'file' => ['required', 'file', 'max:'.EmployeeCsvService::MAX_KILOBYTES, 'mimes:csv,txt', 'extensions:csv,txt'],
+        ], [], ['file' => __('File')]);
+
+        $result = $service->import($request->file('file'), $companyId);
+        $counts = ['created' => $result->created, 'updated' => $result->updated, 'failed' => count($result->errors)];
+
+        return back()
+            ->with('import_result', $result->toArray())
+            ->with(...($result->errors === []
+                ? ['success', __('Import finished: :created added, :updated updated.', $counts)]
+                : ['error', __('Import finished: :created added, :updated updated, :failed lines left out.', $counts)]));
+    }
+
+    /**
+     * Activate, deactivate or delete the chosen employees. Every id must be an employee the user
+     * reaches in the current company, or nothing is done.
+     */
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['activate', 'deactivate', 'delete'])],
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer', 'distinct', CurrentCompany::exists(config('employee.table_prefix') . 'employees')->withoutTrashed()],
+        ], [], ['action' => __('Action'), 'ids' => __('Employees'), 'ids.*' => __('Employee')]);
+
+        abort_unless($request->user()->can($data['action'] === 'delete' ? 'Employee Delete' : 'Employee Update'), 403);
+
+        $employees = Employee::query()->whereKey($data['ids'])->get();
+
+        DB::transaction(function () use ($employees, $data): void {
+            foreach ($employees as $employee) {
+                if ($data['action'] === 'delete') {
+                    $this->authorize('delete', $employee);
+                    $employee->delete();
+                } else {
+                    $this->authorize('update', $employee);
+                    $employee->update(['status' => $data['action'] === 'activate' ? EmployeeStatus::ACTIVE : EmployeeStatus::INACTIVE]);
+                }
+            }
+        });
+
+        return back()->with('success', $data['action'] === 'delete'
+            ? __(':count employees deleted.', ['count' => $employees->count()])
+            : __(':count employees updated.', ['count' => $employees->count()]));
     }
 
     /**

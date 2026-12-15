@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 
 import type { Option } from '@/Components/form/SelectInput.vue';
 import DataTable from '@/Components/table/DataTable.vue';
@@ -13,11 +13,13 @@ import PageHeader from '@/Components/ui/PageHeader.vue';
 import AdminLayout from '@/Layouts/AdminLayout.vue';
 import { confirm } from '@/lib/confirm';
 import { can, t } from '@/lib/i18n';
-import { Pencil, Trash2, UserRound } from '@/lib/icons';
+import { CircleCheck, Download, MinusSmall, Pencil, Trash2, Upload, UserRound } from '@/lib/icons';
 import { route } from '@/lib/route';
 import type { TableColumn, TableFilter, TablePayload } from '@/types/table';
 
 import { employeeStatusTone } from './parts/employeeStatus';
+import ImportDialog from './parts/ImportDialog.vue';
+import ImportResultCard, { type ImportResult } from './parts/ImportResultCard.vue';
 
 defineOptions({ layout: AdminLayout });
 
@@ -40,7 +42,20 @@ interface Row {
     can_delete: boolean;
 }
 
-const props = defineProps<{ table: TablePayload<Row>; statusOptions: Option[]; departmentOptions: Option[]; allCompanies: boolean }>();
+const props = defineProps<{
+    table: TablePayload<Row>;
+    statusOptions: Option[];
+    departmentOptions: Option[];
+    allCompanies: boolean;
+    importResult: ImportResult | null;
+    csvColumns: string[];
+    csvMaxRows: number;
+}>();
+
+const importOpen = ref(false);
+const dataTable = ref<{ clearSelection: () => void }>();
+const bulkError = ref<string | null>(null);
+const canBulk = computed(() => can('Employee Update') || can('Employee Delete'));
 
 const columns = computed<TableColumn[]>(() => [
     { key: 'name', label: t('Name') },
@@ -64,6 +79,24 @@ const filters = computed<TableFilter[]>(() => [
     { type: 'date-range', key: 'created_at', label: t('Created At') },
 ]);
 
+/** Activate, deactivate or delete the selected rows; every id is checked again on the server. */
+async function bulk(action: 'activate' | 'deactivate' | 'delete', ids: (number | string)[]): Promise<void> {
+    if (action === 'delete' && !(await confirm({ title: t('Delete :count employees?', { count: ids.length }), description: t('The employees leave the lists. Their data stays in the database.') }))) {
+        return;
+    }
+
+    bulkError.value = null;
+    router.post(
+        route('employees.bulk'),
+        { action, ids },
+        {
+            preserveScroll: true,
+            onSuccess: () => dataTable.value?.clearSelection(),
+            onError: (errors) => (bulkError.value = Object.values(errors)[0] ?? null),
+        },
+    );
+}
+
 async function remove(row: Row): Promise<void> {
     if (await confirm({ title: t('Delete :name?', { name: row.name }), description: t('The employee leaves the lists. Their data stays in the database.') })) {
         router.delete(route('employees.destroy', row.id), { preserveScroll: true });
@@ -74,11 +107,30 @@ async function remove(row: Row): Promise<void> {
 <template>
     <PageHeader :title="t('Employees List')" :count="table.meta.total">
         <template #actions>
+            <Button :href="route('employees.export')" external><Download class="size-4" />{{ t('Export') }}</Button>
+            <Button v-if="can('Employee Create') && can('Employee Update')" @click="importOpen = true"><Upload class="size-4" />{{ t('Import') }}</Button>
             <Button v-if="can('Employee Create')" variant="primary" :href="route('employees.add')">{{ t('Add Employee') }}</Button>
         </template>
     </PageHeader>
 
-    <DataTable :table="table" :columns="columns" :filters="filters" :empty-title="t('No employees found')" :empty-text="t('Add the employees of the current company.')">
+    <ImportResultCard v-if="importResult" :key="JSON.stringify(importResult)" :result="importResult" />
+    <ImportDialog v-model:open="importOpen" :columns="csvColumns" :max-rows="csvMaxRows" />
+
+    <DataTable
+        ref="dataTable"
+        :table="table"
+        :columns="columns"
+        :filters="filters"
+        :selectable="canBulk"
+        :empty-title="t('No employees found')"
+        :empty-text="t('Add the employees of the current company.')"
+    >
+        <template #bulk="{ selected }">
+            <Button v-if="can('Employee Update')" size="sm" @click="bulk('activate', selected)"><CircleCheck class="size-4" />{{ t('Activate') }}</Button>
+            <Button v-if="can('Employee Update')" size="sm" @click="bulk('deactivate', selected)"><MinusSmall class="size-4" />{{ t('Deactivate') }}</Button>
+            <Button v-if="can('Employee Delete')" size="sm" variant="danger" @click="bulk('delete', selected)"><Trash2 class="size-4" />{{ t('Delete') }}</Button>
+            <span v-if="bulkError" role="alert" class="text-danger">{{ bulkError }}</span>
+        </template>
         <template #cell-name="{ row }">
             <span class="flex items-center gap-3">
                 <span class="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-surface">

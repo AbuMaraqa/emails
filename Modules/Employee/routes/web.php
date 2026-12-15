@@ -28,6 +28,10 @@ Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => 
             Route::get('/', 'index')->name('index')->can('Employee View List');
             Route::get('/add', 'add')->name('add')->can('Employee Create');
             Route::post('/', 'store')->name('store')->can('Employee Create');
+            Route::get('/export', 'export')->name('export')->can('Employee View List');
+            Route::get('/import/template', 'template')->name('template')->can('Employee Create');
+            Route::post('/import', 'import')->name('import')->middleware('throttle:10,1')->can('Employee Create');
+            Route::post('/bulk', 'bulk')->name('bulk')->can('Employee Update');
             Route::get('/{employee}/edit', 'edit')->whereNumber('employee')->name('edit')->can('Employee Update');
             Route::put('/{employee}', 'update')->whereNumber('employee')->name('update')->can('Employee Update');
             Route::delete('/{employee}', 'destroy')->whereNumber('employee')->name('destroy')->can('Employee Delete');

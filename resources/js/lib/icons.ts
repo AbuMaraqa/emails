@@ -77,6 +77,7 @@ export { default as PlusSmall } from '~icons/solar/add-linear';
 export { default as Translation } from '~icons/solar/translation-linear';
 // Export, dates, charts.
 export { default as Download } from '~icons/solar/download-minimalistic-linear';
+export { default as Upload } from '~icons/solar/upload-minimalistic-linear';
 export { default as Calendar } from '~icons/solar/calendar-linear';
 export { default as ChartSquare } from '~icons/solar/chart-square-linear';
 export { default as GraphUp } from '~icons/solar/graph-up-linear';
