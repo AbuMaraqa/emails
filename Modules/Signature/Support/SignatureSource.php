@@ -67,7 +67,7 @@ final class SignatureSource
                 ->pluck('signature_template_id')->filter()->unique()->values()->all(),
         )->keyBy('id');
 
-        $own = fn (Collection $records, ?int $id, Account $account) => ($record = $records->get($id))?->company_id === $account->company_id ? $record : null;
+        $own = fn (Collection $records, ?int $id, Account $account) => ($record = $records->get((int) $id))?->company_id === $account->company_id ? $record : null;
 
         return $accounts->mapWithKeys(fn (Account $account) => [(int) $account->id => new self(
             $account,
@@ -115,7 +115,7 @@ final class SignatureSource
      */
     private function find(?int $id): ?Template
     {
-        $template = $this->templates->get($id);
+        $template = $this->templates->get((int) $id);
 
         return $template?->isShared() || $template?->company_id === $this->account->company_id ? $template : null;
     }
