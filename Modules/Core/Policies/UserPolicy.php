@@ -33,6 +33,18 @@ class UserPolicy
         return $this->manage($actor, $target);
     }
 
+    /**
+     * The account itself: name, e-mail, role, status, language and password. An account that also
+     * belongs to a company outside the actor's reach needs a Super Admin: with its password one
+     * would enter that company. There the actor only adds or removes their own companies.
+     */
+    public function manageAccount(User $actor, User $target): Response
+    {
+        $manage = $this->manage($actor, $target);
+
+        return $manage->allowed() && $target->belongsOutsideReachOf($actor) ? Response::deny() : $manage;
+    }
+
     public function delete(User $actor, User $target): Response
     {
         return $this->manage($actor, $target);

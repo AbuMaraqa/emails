@@ -150,5 +150,7 @@
     "You can only give access to your own companies.": "لا يمكنك منح الوصول إلا إلى شركاتك.",
     "This company does not exist.": "هذه الشركة غير موجودة.",
     "This user also works in other companies. Remove your companies from their account instead.": "يعمل هذا المستخدم في شركات أخرى أيضًا. أزل شركاتك من حسابه بدلًا من حذفه.",
+    "This person also works in other companies, so only a Super Admin can change this.": "يعمل صاحب الحساب في شركات أخرى أيضًا، فلا يعدّل هذا الحقل إلا مدير عام.",
+    "This person also works in other companies. You can only add or remove your companies here. Ask a Super Admin to change the rest.": "يعمل صاحب الحساب في شركات أخرى أيضًا. يمكنك هنا إضافة شركاتك أو إزالتها فقط، واطلب من المدير العام تعديل بقية البيانات.",
     "Companies changed": "تغيّرت الشركات"
 }

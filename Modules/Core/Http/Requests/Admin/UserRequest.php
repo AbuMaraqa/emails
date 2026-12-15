@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Http\Requests\Admin;
 
+use Closure;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -48,6 +49,14 @@ class UserRequest extends FormRequest
     {
         $user = $this->route('user');
 
+        if ($this->accountIsLocked()) {
+            return [
+                ...$this->lockedRules($user),
+                'companies' => ['required', 'array'],
+                'companies.*' => ['integer', 'distinct', $this->companyRule()],
+            ];
+        }
+
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user instanceof User ? $user->id : null)],
@@ -59,6 +68,44 @@ class UserRequest extends FormRequest
             // Every role but Super Admin works in at least one company; the actor gives only their own.
             'companies' => [Rule::requiredIf(fn () => $this->input('role') !== UserRole::SUPER_ADMIN->value), 'array'],
             'companies.*' => ['integer', 'distinct', $this->companyRule()],
+        ];
+    }
+
+    /**
+     * The account also works in a company the actor does not reach (UserPolicy::manageAccount):
+     * only the actor's own companies on it may change here.
+     */
+    public function accountIsLocked(): bool
+    {
+        $user = $this->route('user');
+
+        return $user instanceof User && ! $this->user()->can('manageAccount', $user);
+    }
+
+    /**
+     * A locked field may be sent as it is; another value is refused, not ignored.
+     *
+     * @return array<string, mixed>
+     */
+    private function lockedRules(User $user): array
+    {
+        $locked = [
+            'name' => $user->name,
+            'email' => $user->email,
+            'status' => $user->status->value,
+            'locale' => $user->locale,
+            'role' => $user->roles->first()?->name,
+        ];
+
+        return [
+            ...array_map(fn (string|int|null $current) => [
+                function (string $attribute, mixed $value, Closure $fail) use ($current): void {
+                    if (! is_scalar($value) || (string) $value !== (string) $current) {
+                        $fail(__('This person also works in other companies, so only a Super Admin can change this.'));
+                    }
+                },
+            ], $locked),
+            'password' => ['prohibited'],
         ];
     }
 
@@ -98,6 +145,10 @@ class UserRequest extends FormRequest
      */
     public function after(): array
     {
+        if ($this->accountIsLocked()) {
+            return [];
+        }
+
         return [
             function (Validator $validator): void {
                 if ($validator->errors()->has('role')) {

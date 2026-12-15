@@ -17,6 +17,7 @@ use Modules\Company\Entities\Company;
 use Modules\Core\Enums\UserRole;
 use Modules\Core\Enums\UserStatus;
 use Modules\Core\Services\ImageService;
+use Modules\Core\Support\CurrentCompany;
 use Modules\Employee\Entities\Employee;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
@@ -162,6 +163,18 @@ class User extends Authenticatable implements HasMedia
         }
 
         return ! $this->isSuperAdmin() && array_intersect($this->companyIds(), $actor->companyIds()) !== [];
+    }
+
+    /**
+     * Whether this account also belongs to a company $actor does not reach: what $actor changes on
+     * it (password, e-mail, role...) would open that company too. Every membership counts, and
+     * nobody is told which company it is.
+     */
+    public function belongsOutsideReachOf(User $actor): bool
+    {
+        $allowed = app(CurrentCompany::class)->allowedIds($actor);
+
+        return $allowed !== null && ! $this->is($actor) && array_diff($this->companyIds(), $allowed) !== [];
     }
 
     /**

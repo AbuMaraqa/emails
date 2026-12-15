@@ -33,6 +33,8 @@ interface Row {
     created_at: string | null;
     updated_at: string | null;
     can_manage: boolean;
+    /** False when the account also works in a company the signed-in admin does not manage. */
+    can_manage_account: boolean;
 }
 
 const props = defineProps<{ table: TablePayload<Row>; roleOptions: Option[]; statusOptions: Option[]; companyOptions: Option[] }>();
@@ -110,9 +112,9 @@ async function remove(row: Row): Promise<void> {
             <RowMenu>
                 <DropdownItem v-if="can('User View')" @select="viewing = row"><Eye />{{ t('View') }}</DropdownItem>
                 <DropdownItem v-if="can('User Update') && row.can_manage" :href="route('users.edit', row.id)"><Pencil />{{ t('Edit') }}</DropdownItem>
-                <DropdownItem v-if="can('User Update') && row.can_manage" @select="resetPassword(row)"><KeyMinimalistic />{{ t('Reset password') }}</DropdownItem>
-                <DropdownSeparator v-if="can('User Delete') && row.can_manage" />
-                <DropdownItem v-if="can('User Delete') && row.can_manage" destructive @select="remove(row)"><Trash2 />{{ t('Delete') }}</DropdownItem>
+                <DropdownItem v-if="can('User Update') && row.can_manage_account" @select="resetPassword(row)"><KeyMinimalistic />{{ t('Reset password') }}</DropdownItem>
+                <DropdownSeparator v-if="can('User Delete') && row.can_manage_account" />
+                <DropdownItem v-if="can('User Delete') && row.can_manage_account" destructive @select="remove(row)"><Trash2 />{{ t('Delete') }}</DropdownItem>
             </RowMenu>
         </template>
     </DataTable>

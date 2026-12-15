@@ -11,11 +11,12 @@ class UserPasswordRequest extends FormRequest
 {
     /**
      * The route's `can` middleware checked the permission; the policy decides on this account
-     * before any validation message is shown (another company's account is a 404).
+     * before any validation message is shown (another company's account is a 404, one shared with
+     * another company a 403).
      */
     public function authorize(): Response
     {
-        return Gate::inspect('update', $this->route('user'));
+        return Gate::inspect('manageAccount', $this->route('user'));
     }
 
     /**

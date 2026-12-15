@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Core;
 
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
@@ -171,6 +172,106 @@ class UserCompaniesTest extends DatabaseTestCase
             ->delete($this->siteUrl("/ar/admin/users/{$shared->id}"))
             ->assertSessionHas('error');
         $this->assertModelExists($shared);
+    }
+
+    /**
+     * An account that also works in a company the actor does not manage is not theirs to take over:
+     * they only add or remove their own companies on it. The rest needs a Super Admin.
+     */
+    public function test_company_admin_cannot_change_the_account_of_a_user_shared_with_another_company(): void
+    {
+        $own = $this->company('own');
+        $second = $this->company('second');
+        $foreign = $this->company('foreign');
+        $admin = $this->companyAdmin($own, $second);
+        $shared = $this->userIn(UserRole::IT_ADMIN, $own, $foreign);
+        $shared->update(['name' => 'Shared Person', 'email' => 'shared@example.com']);
+        $same = ['name' => 'Shared Person', 'email' => 'shared@example.com', 'companies' => [$own->id]];
+
+        foreach ([
+            'name' => 'Taken over',
+            'email' => 'attacker@example.com',
+            'role' => UserRole::COMPANY_ADMIN->value,
+            'status' => UserStatus::INACTIVE->value,
+            'locale' => 'en',
+        ] as $field => $value) {
+            $this->actingAs($admin)
+                ->put($this->siteUrl("/ar/admin/users/{$shared->id}"), $this->edit([...$same, $field => $value]))
+                ->assertSessionHasErrors($field);
+        }
+
+        $fresh = User::find($shared->id);
+        $this->assertSame(['Shared Person', 'shared@example.com', 'ar'], [$fresh->name, $fresh->email, $fresh->locale]);
+        $this->assertSame(UserStatus::ACTIVE, $fresh->status);
+        $this->assertSame([UserRole::IT_ADMIN->value], $fresh->getRoleNames()->all());
+
+        // The actor's own companies are still theirs to add and remove, with the other fields sent or not.
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$shared->id}"), ['companies' => [$own->id, $second->id]])
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing([$own->id, $second->id, $foreign->id], User::find($shared->id)->companyIds());
+
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$shared->id}"), $this->edit([...$same, 'companies' => [$second->id]]))
+            ->assertSessionHasNoErrors();
+        $this->assertEqualsCanonicalizing([$second->id, $foreign->id], User::find($shared->id)->companyIds());
+
+        // A Super Admin still changes everything.
+        $this->actingAs($this->superAdmin())
+            ->put($this->siteUrl("/ar/admin/users/{$shared->id}"), $this->edit(['name' => 'Renamed', 'email' => 'renamed@example.com', 'companies' => [$own->id, $foreign->id]]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Renamed', User::find($shared->id)->name);
+    }
+
+    public function test_company_admin_cannot_reset_the_password_of_a_user_shared_with_another_company(): void
+    {
+        $own = $this->company('own');
+        $foreign = $this->company('foreign');
+        $admin = $this->companyAdmin($own);
+        $shared = $this->userIn(UserRole::COMPANY_ADMIN, $own, $foreign);
+        $colleague = $this->userIn(UserRole::IT_ADMIN, $own);
+        $password = ['password' => 'Taken-over-2026', 'password_confirmation' => 'Taken-over-2026'];
+
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$shared->id}/password"), $password)
+            ->assertForbidden();
+        $this->assertTrue(Hash::check('password', User::find($shared->id)->password));
+
+        $this->actingAs($admin)
+            ->put($this->siteUrl("/ar/admin/users/{$colleague->id}/password"), $password)
+            ->assertSessionHas('success');
+        $this->assertTrue(Hash::check('Taken-over-2026', User::find($colleague->id)->password));
+    }
+
+    /**
+     * The pages know it too, without naming the other company.
+     */
+    public function test_pages_lock_the_account_of_a_shared_user_without_naming_the_other_company(): void
+    {
+        $own = $this->company('own');
+        $foreign = $this->company('foreign');
+        $admin = $this->companyAdmin($own);
+        $shared = $this->userIn(UserRole::IT_ADMIN, $own, $foreign);
+        $colleague = $this->userIn(UserRole::IT_ADMIN, $own);
+
+        $edit = $this->actingAs($admin)
+            ->get($this->siteUrl("/en/admin/users/{$shared->id}/edit"))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('user.can_manage_account', false)
+                // The role shows as it is, even one the actor could not give.
+                ->where('roleOptions', [['value' => UserRole::IT_ADMIN->value, 'label' => UserRole::IT_ADMIN->value]]));
+        $this->assertStringNotContainsString('Foreign', $edit->getContent());
+
+        $this->actingAs($admin)
+            ->get($this->siteUrl("/en/admin/users/{$colleague->id}/edit"))
+            ->assertInertia(fn (Assert $page) => $page->where('user.can_manage_account', true));
+
+        $this->actingAs($admin)
+            ->get($this->siteUrl('/en/admin/users'))
+            ->assertInertia(fn (Assert $page) => $page->where('table.data', fn ($rows) => collect($rows)->firstWhere('id', $shared->id)['can_manage_account'] === false
+                && collect($rows)->firstWhere('id', $shared->id)['can_manage'] === true
+                && collect($rows)->firstWhere('id', $colleague->id)['can_manage_account'] === true));
     }
 
     /**

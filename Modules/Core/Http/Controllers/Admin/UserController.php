@@ -55,6 +55,7 @@ class UserController extends Controller
                     'created_at' => $user->created_at?->format('Y-m-d H:i'),
                     'updated_at' => $user->updated_at?->format('Y-m-d H:i'),
                     'can_manage' => $request->user()->can('manage', $user),
+                    'can_manage_account' => $request->user()->can('manageAccount', $user),
                 ]),
             'roleOptions' => Role::query()->orderBy('id')->get()
                 ->map(fn (Role $role) => ['value' => $role->id, 'label' => __($role->name)])
@@ -95,6 +96,8 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
+        $canManageAccount = $request->user()->can('manageAccount', $user);
+
         return Inertia::render('Core/Users/Edit', [
             'user' => [
                 'id' => $user->id,
@@ -105,8 +108,12 @@ class UserController extends Controller
                 'role' => $user->roles->first()?->name,
                 // Only the companies the actor manages: the account's others are not theirs to see.
                 'companies' => $user->companies()->pluck($user->companies()->getRelated()->qualifyColumn('id'))->map(fn ($id) => (int) $id)->values()->all(),
+                // False: the account also works elsewhere, the page shows its fields read only.
+                'can_manage_account' => $canManageAccount,
             ],
-            'roleOptions' => $this->assignableRoles($request->user()),
+            'roleOptions' => $canManageAccount
+                ? $this->assignableRoles($request->user())
+                : $user->roles->map(fn (Role $role) => ['value' => $role->name, 'label' => __($role->name)])->values()->all(),
             'statusOptions' => $this->statusOptions(),
             'localeOptions' => $this->localeOptions(),
             'companyOptions' => $this->companyOptions(),
@@ -117,10 +124,18 @@ class UserController extends Controller
     {
         $this->authorize('update', $user);
 
-        $data = $request->validated();
-        $role = $request->assignedRole();
         $companyIds = $request->companyIds();
         $allowed = app(CurrentCompany::class)->allowedIds($request->user());
+
+        // The account also works elsewhere: only the actor's own companies on it change.
+        if ($request->accountIsLocked()) {
+            DB::transaction(fn () => $user->syncCompanies($companyIds, $allowed));
+
+            return to_route('users.index')->with('success', __('User updated successfully.'));
+        }
+
+        $data = $request->validated();
+        $role = $request->assignedRole();
 
         DB::transaction(function () use ($user, $data, $role, $companyIds, $allowed): void {
             $user->update(collect($data)->except(['role', 'companies'])->all());
@@ -139,7 +154,7 @@ class UserController extends Controller
 
     public function password(UserPasswordRequest $request, User $user): RedirectResponse
     {
-        $this->authorize('update', $user);
+        $this->authorize('manageAccount', $user);
 
         $user->resetPassword((string) $request->validated('password'));
 
@@ -159,9 +174,7 @@ class UserController extends Controller
         }
 
         // The account also works for a company the actor does not manage: deleting it would take it from there too.
-        $allowed = app(CurrentCompany::class)->allowedIds($request->user());
-
-        if ($allowed !== null && array_diff($user->companyIds(), $allowed) !== []) {
+        if ($user->belongsOutsideReachOf($request->user())) {
             return back()->with('error', __('This user also works in other companies. Remove your companies from their account instead.'));
         }
 
