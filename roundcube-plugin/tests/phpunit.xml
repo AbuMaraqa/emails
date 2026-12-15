@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- From the project's folder: php vendor/bin/phpunit -c roundcube-plugin/tests/phpunit.xml -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="../../vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="bootstrap.php"
+         cacheResult="false"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="maraqa_identity_manager">
+            <directory>.</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>

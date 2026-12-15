@@ -1,0 +1,10 @@
+{
+    "name": "maraqatech/maraqa_identity_manager",
+    "type": "roundcube-plugin",
+    "description": "Keeps each mailbox's name, organization and signature as the Maraqa Mail platform publishes them.",
+    "license": "proprietary",
+    "version": "1.0.0",
+    "require": {
+        "php": ">=7.3.0"
+    }
+}

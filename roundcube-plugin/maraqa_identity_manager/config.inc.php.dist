@@ -1,0 +1,21 @@
+<?php
+
+// Copy this file to config.inc.php, readable by the web server only: it holds the secret.
+// Without an address or a secret the plugin does nothing.
+
+// Full address of the platform's endpoint, https only.
+$config['maraqa_identity_manager_url'] = 'https://id.maraqatech.com/api/v1/roundcube/identity';
+
+// The secret shared with the platform. "php artisan roundcube:secret" on the platform prints a new one.
+$config['maraqa_identity_manager_secret'] = '';
+
+// Only these mailboxes, for a trial: ['name@example.com']. Empty: all of them.
+$config['maraqa_identity_manager_only'] = [];
+
+// Seconds between two questions to the platform in one session (60 at least). It is asked after
+// signing in, then before composing when the last time is older than this.
+$config['maraqa_identity_manager_interval'] = 600;
+
+// Write messages in HTML for managed users, so that the signature shows with its picture and layout.
+// Whoever chose otherwise in Settings > Preferences > Composing Messages keeps their choice.
+$config['maraqa_identity_manager_html_compose'] = true;
