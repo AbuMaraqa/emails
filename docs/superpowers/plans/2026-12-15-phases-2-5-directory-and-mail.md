@@ -215,3 +215,20 @@
 - [ ] **Step 1:** `php artisan migrate:fresh --seed`; `php artisan test` → 0 failures; `npm run typecheck` → 0 errors; `npm run build` → ok; `npm run test:js` (PowerShell) → pass.
 - [ ] **Step 2:** Add a cross-module isolation test `tests/Feature/IsolationMatrixTest.php`: for every route named `*.edit|*.update|*.destroy` of `companies, departments, employees, domains, accounts`, a Company Admin of A hitting B's record gets 404 (data-provider over route names).
 - [ ] **Step 3:** Commit `docs: phases 2-5 notes` (and the matrix test).
+
+### Task 13: Employee profile requests (spec 5.3 and 6; missed when this plan was first written)
+
+**Files:**
+- Create: migration `create_profile_requests_table` (`employee_profile_requests`, spec 5.3: `company_id` cascade, `employee_id` cascade, `changes` json, `status` int default PENDING, `reviewed_by` nullable → users null-on-delete, `reviewed_at`, `review_note` text nullable, timestamps, index (`company_id`, `status`)), entity `ProfileRequest` (`BelongsToCompany`, private single-file media `photo`), enum `ProfileRequestStatus` (`PENDING = 0`, `APPROVED = 1`, `REJECTED = 2`)
+- Create: `Me/ProfileController::update` (PUT `/{locale}/me`, name `me.update`), `Http/Requests/Me/ProfileRequest.php`, edit form on `Me/Index.vue` with the state of the last request
+- Create: `Http/Controllers/Admin/ProfileRequestController.php` (`index`, `approve`, `reject`), pages `ProfileRequest/Index.vue` (old → new values side by side, photo preview), sidebar (`Directory`, sort 16)
+- Test: `tests/Feature/Employee/ProfileRequestTest.php`; `IsolationMatrixTest` gains the `profileRequest` parameter
+
+**Interfaces:**
+- Self-editable fields, and no others: `photo`, `work_phone`, `mobile_phone`, `extension`, social links. Same rules as `EmployeeRequest`. Any other key is ignored, never stored.
+- `profile_approval_required = true` → one PENDING request per employee (a new submission replaces the pending one); the employee record does not change until approval. `false` → applied at once.
+- `ProfileRequest::approve(User $reviewer)` / `reject(User $reviewer, ?string $note)`: in a transaction with a row lock; only a PENDING request can be reviewed. Audited.
+- Permission `Employee Profile Request Review` (Company Admin default; given even when the role already has other Employee permissions, because it is its own group).
+
+- [ ] **Step 1: Failing tests:** `test_request_waits_for_approval`, `test_approval_applies_fields_links_and_photo`, `test_rejection_changes_nothing_and_shows_the_note`, `test_applies_at_once_when_approval_is_off`, `test_job_title_name_and_company_cannot_be_changed_by_the_employee`, `test_second_submission_replaces_the_pending_one`, `test_reviewed_request_cannot_be_reviewed_again`, `test_request_of_other_company_is_404`, `test_user_without_permission_gets_403`.
+- [ ] **Step 2:** FAIL. **Step 3:** Implement. **Step 4:** PASS + full suite. **Step 5:** Commit `feat(employee): profile requests`.

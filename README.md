@@ -3,9 +3,17 @@
 One admin site for several companies: companies, domains, employees, mailboxes and email signatures,
 next to an existing FastPanel + Roundcube mail server. Design: `docs/superpowers/specs/2026-12-15-maraqa-mail-design.md`.
 
-Phase 1 (this state) has sign-in (Arabic/English, RTL, dark mode, two-factor), users, roles and
-permissions, settings, profile and the activity log. Companies, domains, employees, mailboxes and
-signatures come in the next phases.
+What works now (phases 1-5):
+
+- Sign-in (Arabic/English, RTL, dark mode, two-factor), users, roles, settings, profile, activity log.
+- Companies, each seeing only its own data, with a company switcher in the header.
+- Domains with a read-only DNS health check (MX, SPF, DKIM, DMARC), daily and on demand.
+- Departments and employees: names in both languages, photo, CSV import/export, bulk actions.
+- Employee area `/me`, opened by an invitation.
+- Mail accounts as records, linked to a domain and an employee.
+
+Not yet: signatures, the Roundcube plugin, and any operation on the mail server itself (creating,
+suspending or deleting a mailbox, resetting its password). Those buttons are disabled and say why.
 
 ## Local setup (Windows, Laragon)
 
@@ -36,10 +44,13 @@ ADMIN_PASSWORD=choose-a-strong-password
 Then:
 
 ```bash
-php artisan migrate:fresh --seed
+php artisan migrate --seed
 php artisan serve --port=8760
 npm run dev
 ```
+
+After an update run `php artisan migrate` and `php artisan db:seed` (both only add). The daily DNS check
+needs the scheduler: `php artisan schedule:work` locally, a cron entry for `schedule:run` on a server.
 
 Open http://127.0.0.1:8760 and sign in. Ports 8000, 8001, 8010, 8080, 8710, 8730, 8740 and 8750 are used by other projects on this machine.
 
@@ -54,9 +65,9 @@ npm run test:js           # Vitest: run it from PowerShell, not Git Bash
 
 ## Roles
 
-| Role | In phase 1 |
+| Role | Default access |
 |---|---|
 | Super Admin | Everything. Only a Super Admin gives the Super Admin role or edits system roles. |
-| Company Admin | Users (not Super Admins), activity log. Limited to their companies from phase 2. |
-| IT Admin | Activity log. Mailbox operations come with the Mail module. |
-| Employee | No admin access (403). The employee area `/me` comes in phase 4. |
+| Company Admin | Their own companies only: company details, users, departments, employees, domains (view and check), mail accounts (no delete), activity log. |
+| IT Admin | Their own companies only: mail accounts (no delete), employees (view), activity log. |
+| Employee | No admin access (403). Their own page at `/me` after an invitation. |

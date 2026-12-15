@@ -32,7 +32,7 @@ Copy the owner's own files in `D:\projects\core` at commit `bf8a0e3` (see `~/.cl
 ## Multi-company
 
 One database. Tables owned by a company carry `company_id`; isolation is enforced by a global scope,
-scoped `exists` rules and policies (phase 2). Never rely on hiding things in the UI.
+scoped `exists` rules and policies. Never rely on hiding things in the UI.
 
 ## Safety
 
@@ -43,8 +43,11 @@ scoped `exists` rules and policies (phase 2). Never rely on hiding things in the
 ## State
 
 Phase 1 done (plan `docs/superpowers/plans/2026-12-15-phase-1-core.md`): Core module with sign-in,
-users, roles, profile + 2FA, settings, activity log. Next: phase 2, the Company module and tenant
-isolation (`company_id` global scope, scoped `exists` rules, policies, the company switcher).
+users, roles, profile + 2FA, settings, activity log. Phases 2-5 done (plan
+`docs/superpowers/plans/2026-12-15-phases-2-5-directory-and-mail.md`): `Company` (companies, company
+switcher), `Employee` (departments, employees, CSV, `/me`, invitations), `Mail` (domains, read-only DNS
+checks, mail account records, `MailServerProviderInterface` bound to `ManualProvider`: every server action
+answers `unsupported`). Next: phase 6, the Signature module. Employee profile requests (spec 5.3) are not built yet.
 
 - Security rules already enforced by tests: only a Super Admin gives/edits Super Admin; the last active
   Super Admin cannot be deleted, demoted or deactivated; a non-Super Admin grants only permissions they
@@ -53,12 +56,18 @@ isolation (`company_id` global scope, scoped `exists` rules, policies, the compa
   every permission in it; staff = any role but Employee; an inactive account is signed out on its next
   admin request (`active` middleware) and deactivating or any password reset calls `User::endSessions()`;
   role, settings and 2FA changes are audited (no secrets); `AdminSeeder` only creates a missing admin.
+- Isolation: company-owned entities use `BelongsToCompany` (nothing visible with nobody signed in; jobs and
+  console use `forCompany()` / `withoutCompanyScope()`), `exists` rules go through `CurrentCompany::exists()`,
+  another company's record is 404. `tests/Feature/IsolationMatrixTest.php` walks every admin route that takes a
+  company-owned record: add a new entity's parameter to it.
+- Never run `migrate:fresh` or `--env=testing` on the dev database (there is no `.env.testing`): `php artisan
+  migrate`, then `php artisan db:seed` (additive) for new permissions.
 - Page names are module-first: `Core/Users/Index` → `Modules/Core/resources/js/Pages/Users/Index.vue`.
 
 ## Local
 
 - Databases `maraqa_mail` and `maraqa_mail_testing` on Laragon MySQL (root, no password).
 - `php artisan serve --port=8760` and `npm run dev`. Other projects hold 8000/8001/8010/8080/8710/8730/8740/8750.
-- `php artisan migrate:fresh --seed`; the Super Admin comes from `ADMIN_*` in `.env` (no default password).
+- First setup: `php artisan migrate --seed`; the Super Admin comes from `ADMIN_*` in `.env` (no default password).
 - Tests: `php artisan test` (PHPUnit, `Tests\DatabaseTestCase` on `maraqa_mail_testing`).
   Vitest: `npm run test:js` from PowerShell, not Git Bash.
