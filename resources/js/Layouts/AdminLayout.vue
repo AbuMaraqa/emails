@@ -9,11 +9,13 @@ import AppSidebar from '@/Components/layout/AppSidebar.vue';
 import SectionNav from '@/Components/layout/SectionNav.vue';
 import ConfirmHost from '@/Components/ui/ConfirmHost.vue';
 import Toasts from '@/Components/ui/Toasts.vue';
+import { useDashboardTheme } from '@/lib/useDashboardTheme';
 import { useSidebarProvider } from '@/lib/useSidebar';
 import { useThemeProvider } from '@/lib/useTheme';
 
 const page = usePage();
 useThemeProvider();
+useDashboardTheme();
 const { collapsed } = useSidebarProvider();
 // Menus, tabs and dialogs read the direction from here, so they open on the correct side.
 const dir = computed(() => page.props.dir as 'rtl' | 'ltr');

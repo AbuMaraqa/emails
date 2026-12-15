@@ -3,9 +3,11 @@
 use App\Support\Locales;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Modules\Core\Http\Controllers\Admin\ActivityLogController;
 use Modules\Core\Http\Controllers\Admin\DashboardController;
 use Modules\Core\Http\Controllers\Admin\ProfileController;
 use Modules\Core\Http\Controllers\Admin\RoleController;
+use Modules\Core\Http\Controllers\Admin\SettingController;
 use Modules\Core\Http\Controllers\Admin\TwoFactorController;
 use Modules\Core\Http\Controllers\Admin\UserController;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -13,6 +15,12 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 Route::middleware(['auth', 'verified'])->prefix('{locale}')->where(['locale' => Locales::pattern()])->group(function () {
     Route::prefix('admin')->middleware('staff')->group(function () {
         Route::get('/', DashboardController::class)->name('dashboard');
+
+        Route::get('/settings', [SettingController::class, 'index'])->name('settings')->can('Setting View List');
+        Route::put('/settings', [SettingController::class, 'update'])->name('settings.update')->can('Setting Update');
+
+        // Read only: the models write the log themselves.
+        Route::get('/activity-log', [ActivityLogController::class, 'index'])->name('activity-log.index')->can('Activity Log View List');
 
         // Every staff user owns a profile: no permission beyond being signed-in staff.
         Route::prefix('profile')->name('profile.')->controller(ProfileController::class)->group(function () {

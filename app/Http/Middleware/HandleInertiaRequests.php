@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Middleware;
 use Modules\Core\Services\SidebarService;
+use Modules\Core\Support\DashboardTheme;
 use Throwable;
 use Tighten\Ziggy\Ziggy;
 
@@ -62,6 +63,8 @@ class HandleInertiaRequests extends Middleware
             // Only the entries the user's permissions open.
             'sidebar' => fn () => $request->user() ? app(SidebarService::class)->all() : [],
             'settings' => fn () => self::settings(),
+            // The panel colour as the `brand-*` scale: a saved colour shows without a reload.
+            'dashboardTheme' => fn () => ['css' => DashboardTheme::css(self::settings()['panel_color'])],
         ];
     }
 

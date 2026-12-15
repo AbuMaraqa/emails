@@ -31,6 +31,8 @@ class SidebarServiceProvider extends ServiceProvider
 
         $sidebar->add((new SidebarItem('Users', 'users', ['User View List'], 'users.index', 70))->section('Administration'));
         $sidebar->add((new SidebarItem('Roles And Permissions', 'roles', ['Roles And Permissions View List'], 'roles.index', 71))->section('Administration'));
+        $sidebar->add((new SidebarItem('Activity Log', 'activity', ['Activity Log View List'], 'activity-log.index', 72))->section('Administration'));
+        $sidebar->add((new SidebarItem('Settings', 'settings', ['Setting View List'], 'settings', 73))->section('Administration'));
     }
 
     /**
