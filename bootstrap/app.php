@@ -39,7 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
             $status = $response->getStatusCode();
 
-            if ($request->expectsJson() || $request->is('api/*') || ! in_array($status, [403, 404, 419, 429, 500, 503], true)
+            if ($request->expectsJson() || $request->is('api/*', 'media/signature/*') || ! in_array($status, [403, 404, 419, 429, 500, 503], true)
                 || (config('app.debug') && $status === 500)) {
                 return $response;
             }

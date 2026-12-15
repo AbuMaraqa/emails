@@ -10,7 +10,7 @@ use Modules\Employee\Http\Controllers\Admin\ProfileRequestController;
 use Modules\Employee\Http\Controllers\EmployeePhotoController;
 use Modules\Employee\Http\Controllers\Me\ProfileController;
 
-// Employee photos: signed links only, except the signature size (mail recipients load it).
+// Employee photos: signed links only (signatures have an address of their own).
 Route::get('/media/employees/{uuid}/{conversion}', [EmployeePhotoController::class, 'show'])
     ->whereUuid('uuid')
     ->whereIn('conversion', ['original', ...array_keys(Employee::PHOTO_CONVERSIONS)])

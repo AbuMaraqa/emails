@@ -48,6 +48,47 @@ class ImageService
         return $target;
     }
 
+    /**
+     * A $size × $size PNG of the image at $path, cropped from the centre, saved as $target. Round
+     * means drawn round: transparent outside the circle (mail clients ignore border-radius), each
+     * pixel of the edge as opaque as the part of it inside the circle (8 × 8 samples), so it is
+     * smooth. GD only: the server has no Imagick.
+     */
+    public static function portrait(string $path, string $target, int $size, bool $round): void
+    {
+        $image = ImageManager::usingDriver(GdDriver::class)->decodePath($path)->cover($size, $size)->core()->native();
+
+        imagepalettetotruecolor($image);
+        imagealphablending($image, false);
+        imagesavealpha($image, true);
+
+        $radius = $size / 2;
+
+        for ($y = 0; $round && $y < $size; $y++) {
+            for ($x = 0; $x < $size; $x++) {
+                $distance = hypot($x + 0.5 - $radius, $y + 0.5 - $radius);
+
+                if ($distance <= $radius - 1) {
+                    continue;
+                }
+
+                $inside = 0;
+
+                for ($i = 0; $distance < $radius + 1 && $i < 64; $i++) {
+                    $inside += hypot($x + ($i % 8 + 0.5) / 8 - $radius, $y + (intdiv($i, 8) + 0.5) / 8 - $radius) <= $radius ? 1 : 0;
+                }
+
+                imagesetpixel($image, $x, $y, (imagecolorat($image, $x, $y) & 0xFFFFFF) | ((127 - (int) round($inside / 64 * 127)) << 24));
+            }
+        }
+
+        // Written aside first: two readers at once never get half an image.
+        $temporary = tempnam(dirname($target), 'img');
+        imagepng($image, $temporary, 9);
+        chmod($temporary, 0644);
+        rename($temporary, $target);
+    }
+
     public static function optimize(string $path, int $quality = 75): void
     {
         self::manager()->decodePath($path)->save($path, quality: $quality);

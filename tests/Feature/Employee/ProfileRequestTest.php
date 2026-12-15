@@ -5,6 +5,7 @@ namespace Tests\Feature\Employee;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Core\Entities\User;
 use Modules\Core\Enums\UserRole;
@@ -405,7 +406,7 @@ class ProfileRequestTest extends DatabaseTestCase
 
     /**
      * The proposed photo is a fresh private JPEG, reached only through its signed link: not by its
-     * uuid, not through the public signature size of employees' photos.
+     * uuid, not even through a signed link to an employee's photo.
      */
     public function test_proposed_photo_is_private(): void
     {
@@ -420,7 +421,7 @@ class ProfileRequestTest extends DatabaseTestCase
         $url = route('profile-request-photos.show', ['uuid' => $media->uuid]);
         $this->get($url)->assertForbidden();
         $this->get($url.'?signature=forged')->assertForbidden();
-        $this->get(route('employee-photos.show', ['uuid' => $media->uuid, 'conversion' => 'signature']))->assertNotFound();
+        $this->get(URL::temporarySignedRoute('employee-photos.show', now()->addHour(), ['uuid' => $media->uuid, 'conversion' => 'signature'], absolute: false))->assertNotFound();
 
         $signed = $media->model->photoUrl();
         $this->get($signed)->assertOk();

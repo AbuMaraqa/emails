@@ -11,16 +11,13 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Employee photos live on a private disk. A size is sent only to a signed link (made for the
- * pages that show it), except the signature size: mail recipients load it from the signature,
- * so it is public at a path made of the photo's random id.
+ * pages that show it). Mail recipients load the photo from SignatureImageController.
  */
 class EmployeePhotoController extends Controller
 {
     public function show(Request $request, string $uuid, string $conversion): BinaryFileResponse
     {
-        if ($conversion !== 'signature') {
-            abort_unless($request->hasValidRelativeSignature(), 403);
-        }
+        abort_unless($request->hasValidRelativeSignature(), 403);
 
         $media = Media::query()
             ->where('uuid', $uuid)
@@ -34,7 +31,7 @@ class EmployeePhotoController extends Controller
 
         return response()->file($path, [
             'Content-Type' => $conversion === 'original' ? $media->mime_type : 'image/jpeg',
-            'Cache-Control' => $conversion === 'signature' ? 'public, max-age=86400' : 'private, max-age=3600',
+            'Cache-Control' => 'private, max-age=3600',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Entities\User;
 use Modules\Core\Traits\BelongsToCompany;
 use Modules\Mail\Enums\DomainStatus;
+use Modules\Signature\Traits\HasSignatureTemplate;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -24,6 +25,7 @@ class Domain extends Model
     use SoftDeletes;
     use LogsActivity;
     use BelongsToCompany;
+    use HasSignatureTemplate;
 
     public function __construct(array $attributes = [])
     {
@@ -43,6 +45,7 @@ class Domain extends Model
         'status',
         'verified_at',
         'last_checked_at',
+        'signature_template_id',
         'created_by',
     ];
 

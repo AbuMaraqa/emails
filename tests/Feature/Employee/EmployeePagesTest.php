@@ -213,8 +213,8 @@ class EmployeePagesTest extends DatabaseTestCase
         $this->get($employee->photoUrl('original'))->assertOk();
         $this->get(route('employee-photos.show', ['uuid' => $media->uuid, 'conversion' => 'avatar']))->assertForbidden();
 
-        // …except the signature size, which mail recipients must be able to load.
-        $this->assertStringNotContainsString('signature=', $employee->photoUrl('signature'));
+        // …the signature size too: signatures use an address of their own (SignatureImageTest).
+        $this->get(route('employee-photos.show', ['uuid' => $media->uuid, 'conversion' => 'signature']))->assertForbidden();
         $this->get($employee->photoUrl('signature'))->assertOk();
 
         // Removing the photo deletes it.

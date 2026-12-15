@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Entities\User;
 use Modules\Core\Traits\BelongsToCompany;
 use Modules\Employee\Enums\DepartmentStatus;
+use Modules\Signature\Traits\HasSignatureTemplate;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
@@ -25,6 +26,7 @@ class Department extends Model implements TranslatableContract
     use SoftDeletes;
     use LogsActivity;
     use BelongsToCompany;
+    use HasSignatureTemplate;
 
     public function __construct(array $attributes = [])
     {
@@ -40,6 +42,7 @@ class Department extends Model implements TranslatableContract
         'company_id',
         'status',
         'sort_order',
+        'signature_template_id',
         'created_by',
     ];
 

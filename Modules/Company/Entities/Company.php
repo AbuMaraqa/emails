@@ -17,6 +17,8 @@ use Modules\Company\Enums\CompanyStatus;
 use Modules\Core\Entities\User;
 use Modules\Core\Services\ImageService;
 use Modules\Mail\Entities\Domain;
+use Modules\Signature\Traits\HasSignatureImage;
+use Modules\Signature\Traits\HasSignatureTemplate;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\MediaLibrary\HasMedia;
@@ -29,6 +31,8 @@ class Company extends Model implements TranslatableContract, HasMedia
     use Translatable;
     use SoftDeletes;
     use LogsActivity;
+    use HasSignatureImage;
+    use HasSignatureTemplate;
 
     public function __construct(array $attributes = [])
     {
@@ -48,6 +52,7 @@ class Company extends Model implements TranslatableContract, HasMedia
         'phone',
         'profile_approval_required',
         'status',
+        'signature_template_id',
         'created_by',
     ];
 
@@ -147,6 +152,25 @@ class Company extends Model implements TranslatableContract, HasMedia
         $this->addMedia($path)
             ->usingFileName(Str::random(20) . '.png')
             ->toMediaCollection('logo');
+    }
+
+    /**
+     * The logo's address inside signatures: the same one for good, whatever the logo is later.
+     * Null without a logo.
+     */
+    public function signatureLogoUrl(): ?string
+    {
+        return $this->hasMedia('logo') ? $this->signatureImageUrl('logo') : null;
+    }
+
+    /**
+     * The file behind signatureLogoUrl(), or null when there is none.
+     */
+    public function signatureLogoPath(): ?string
+    {
+        $path = $this->getFirstMedia('logo')?->getPath();
+
+        return $path !== null && is_file($path) ? $path : null;
     }
 
     /**

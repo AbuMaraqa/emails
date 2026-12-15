@@ -28,6 +28,8 @@ use Modules\Employee\Enums\ProfileRequestStatus;
 use Modules\Employee\Notifications\EmployeeInvitation;
 use Modules\Mail\Entities\Account;
 use Modules\Mail\Enums\AccountType;
+use Modules\Signature\Traits\HasSignatureImage;
+use Modules\Signature\Traits\HasSignatureTemplate;
 use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 use Spatie\Image\Enums\Fit;
@@ -38,7 +40,7 @@ use Spatie\Permission\Models\Role;
 
 /**
  * A person working in one company. Names and titles are kept in every language; the photo is
- * private (served through signed links) except its signature size, which mail recipients load.
+ * private (served through signed links); mail recipients load it at the address signatures hold.
  */
 class Employee extends Model implements TranslatableContract, HasMedia
 {
@@ -48,6 +50,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
     use SoftDeletes;
     use LogsActivity;
     use BelongsToCompany;
+    use HasSignatureImage;
+    use HasSignatureTemplate;
 
     /** The photo sizes, square, in pixels. */
     public const PHOTO_CONVERSIONS = ['avatar' => 96, 'signature' => 176, 'thumb' => 48];
@@ -75,6 +79,7 @@ class Employee extends Model implements TranslatableContract, HasMedia
         'extension',
         'website',
         'status',
+        'signature_template_id',
         'created_by',
     ];
 
@@ -480,9 +485,8 @@ class Employee extends Model implements TranslatableContract, HasMedia
     }
 
     /**
-     * A link to the photo or one of its sizes (`original`, `avatar`, `signature`, `thumb`), or null
-     * without a photo. Signed and short-lived, except the signature size: that one is public, at
-     * a path nobody can guess, because mail recipients load it.
+     * A link to the photo or one of its sizes (`original`, `avatar`, `signature`, `thumb`), signed
+     * and short-lived, or null without a photo. Mail recipients use signaturePhotoUrl() instead.
      */
     public function photoUrl(string $conversion = 'avatar'): ?string
     {
@@ -494,12 +498,51 @@ class Employee extends Model implements TranslatableContract, HasMedia
 
         $parameters = ['uuid' => $media->uuid, 'conversion' => $conversion];
 
-        if ($conversion === 'signature') {
-            return route('employee-photos.show', $parameters);
-        }
-
         // يبقى الرابط نفسه داخل الساعة الواحدة فيستفيد المتصفح من النسخة المخزنة
         return URL::temporarySignedRoute('employee-photos.show', now()->startOfHour()->addHours(2), $parameters, absolute: false);
+    }
+
+    /**
+     * The photo's address inside signatures: the same one for good, whatever the photo is later.
+     * Null without a photo.
+     *
+     * @param  'round'|'square'  $shape
+     */
+    public function signaturePhotoUrl(string $shape): ?string
+    {
+        return $this->hasMedia('photo') ? $this->signatureImageUrl('photo', ['shape' => $shape]) : null;
+    }
+
+    /**
+     * The file behind signaturePhotoUrl(), made the first time it is asked for, or null when there
+     * is no photo.
+     *
+     * @param  'round'|'square'  $shape
+     */
+    public function signaturePhotoPath(string $shape): ?string
+    {
+        $media = $this->getFirstMedia('photo');
+
+        if ($media === null || ! is_file($media->getPath())) {
+            return null;
+        }
+
+        $path = self::signaturePhotoFile($media, $shape);
+
+        if (! is_file($path)) {
+            ImageService::portrait($media->getPath(), $path, self::PHOTO_CONVERSIONS['signature'], round: $shape === 'round');
+        }
+
+        return $path;
+    }
+
+    /**
+     * Where a photo's signature image is kept: beside its other sizes. A new photo is a new folder,
+     * and the Signature module deletes the file with the photo.
+     */
+    public static function signaturePhotoFile(Media $media, string $shape): string
+    {
+        return dirname($media->getPath('signature')).'/signature-'.$shape.'.png';
     }
 
     public function registerMediaCollections(): void

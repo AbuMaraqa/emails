@@ -9,6 +9,7 @@ use Illuminate\Support\Str;
 use Modules\Company\Entities\Company;
 use Modules\Core\Entities\User;
 use Modules\Core\Traits\BelongsToCompany;
+use Modules\Signature\Entities\Template;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -42,6 +43,7 @@ final class ActivityLogRows
         'Modules\Employee\Entities\ProfileRequest' => ['Profile request', 'Employee Profile Request Review'],
         'Modules\Mail\Entities\Domain' => ['Domain', 'Domain View List'],
         'Modules\Mail\Entities\Account' => ['Mail account', 'Mail Account View List'],
+        'Modules\Signature\Entities\Template' => ['Signature template', 'Signature Template View List'],
     ];
 
     /**
@@ -106,7 +108,8 @@ final class ActivityLogRows
             $allowed === null => $query,
             $type === User::class => $query->whereIn('subject_id', User::query()->visibleTo($user)->select('id')),
             $type === Company::class => $query->whereIn('subject_id', $allowed),
-            in_array(BelongsToCompany::class, class_uses_recursive($type), true) => self::limitOwnedRecords($query, $type, $allowed),
+            // A shared signature template has no company: its entries are a Super Admin's only.
+            $type === Template::class || in_array(BelongsToCompany::class, class_uses_recursive($type), true) => self::limitOwnedRecords($query, $type, $allowed),
             default => $query,
         };
     }

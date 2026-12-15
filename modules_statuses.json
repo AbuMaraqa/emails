@@ -2,5 +2,6 @@
     "Core": true,
     "Company": true,
     "Mail": true,
-    "Employee": true
+    "Employee": true,
+    "Signature": true
 }
